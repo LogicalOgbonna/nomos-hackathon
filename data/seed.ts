@@ -11,7 +11,7 @@
 // exits 0 (rather than crashing) so it is safe to invoke in any environment.
 // ---------------------------------------------------------------------------
 
-import { CASE_BUNDLES } from "./fixtures";
+import { CASE_BUNDLES, supplierDsoLinks } from "./fixtures";
 
 // De-duplicate fixture rows by their primary key (Nomos supplier is shared
 // across every bundle; DSOs/MaLos/etc. are unique per case but we dedupe
@@ -37,6 +37,7 @@ async function seed(): Promise<void> {
     marketLocations,
     meters,
     users,
+    supplierDsos,
     cases,
   } = await import("@/lib/db/schema");
 
@@ -92,6 +93,11 @@ async function seed(): Promise<void> {
         ivrMenu: d.ivrMenu ?? null,
       })),
     )
+    .onConflictDoNothing();
+
+  await db
+    .insert(supplierDsos)
+    .values(supplierDsoLinks)
     .onConflictDoNothing();
 
   await db
@@ -165,6 +171,7 @@ async function seed(): Promise<void> {
 
   console.log(
     `Seeded: ${supplierRows.length} supplier(s), ${dsoRows.length} DSO(s), ` +
+      `${supplierDsoLinks.length} supplier-DSO link(s), ` +
       `${meterOperatorRows.length} meter operator(s), ${marketLocationRows.length} MaLo(s), ` +
       `${meterRows.length} meter(s), ${userRows.length} user(s), ` +
       `${caseRows.length} case(s).`,

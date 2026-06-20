@@ -54,6 +54,7 @@ export interface CustomerFixture {
   email: string;
   address: string;
   billingAddress: string | null;
+  status: "active" | "incomplete" | "needs_info" | "onboarding" | "blocked";
   supplierId: string;
   maloId: string;
 }
@@ -90,7 +91,7 @@ export interface CaseBundle {
 const NOMOS: SupplierFixture = {
   id: "sup-nomos",
   name: "Nomos Energy GmbH",
-  phone: "+4930000000000",
+  phone: "+12088235038",
   isSelf: true,
 };
 
@@ -133,6 +134,7 @@ const caseA: CaseBundle = {
     email: "anna.albrecht@example.de",
     address: "Musterstraße 4, Mainz-Kastel",
     billingAddress: "Musterstraße 4, Mainz-Kastel",
+    status: "active",
     supplierId: "sup-nomos",
     maloId: "50312478901",
   },
@@ -196,6 +198,7 @@ const caseB: CaseBundle = {
     email: "bernd.bauer@example.de",
     address: "Musterstraße 211, Köln-Ehrenfeld",
     billingAddress: "Musterstraße 211, Köln-Ehrenfeld",
+    status: "active",
     supplierId: "sup-nomos",
     maloId: "48820037615",
   },
@@ -256,6 +259,7 @@ const caseC: CaseBundle = {
     email: "clara.conrad@example.de",
     address: "Musterweg 28a, Hamburg-Altona",
     billingAddress: "Musterweg 28a, Hamburg-Altona",
+    status: "active",
     supplierId: "sup-nomos",
     maloId: "71005523498",
   },
@@ -319,6 +323,7 @@ const uc1: CaseBundle = {
     address: "Musterstraße 4, 55252 Mainz-Kastel",
     // Wrong on file — this is what the case must fix.
     billingAddress: "Altestraße 99, 55252 Mainz-Kastel",
+    status: "active",
     supplierId: "sup-nomos",
     maloId: "50312478902",
   },
@@ -379,6 +384,7 @@ const uc2: CaseBundle = {
     email: "eva.engel@example.de",
     address: "Musterallee 12, 10115 Berlin-Mitte",
     billingAddress: "Musterallee 12, 10115 Berlin-Mitte",
+    status: "active",
     supplierId: "sup-nomos",
     maloId: "60044122780",
   },
@@ -407,3 +413,28 @@ const uc2: CaseBundle = {
 // ---------------------------------------------------------------------------
 
 export const CASE_BUNDLES: CaseBundle[] = [caseA, caseB, caseC, uc1, uc2];
+
+// ---------------------------------------------------------------------------
+// Supplier→DSO links derived from fixtures.
+// Each bundle pairs a supplier with a DSO (via the MaLo's dsoId). We
+// deduplicate so a supplier that appears in multiple bundles with the same
+// DSO only produces one link row.
+// ---------------------------------------------------------------------------
+
+function uniqueLinks(
+  bundles: CaseBundle[],
+): { supplierId: string; dsoId: string }[] {
+  const seen = new Set<string>();
+  const result: { supplierId: string; dsoId: string }[] = [];
+  for (const b of bundles) {
+    const key = `${b.supplier.id}:${b.dso.id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push({ supplierId: b.supplier.id, dsoId: b.dso.id });
+    }
+  }
+  return result;
+}
+
+export const supplierDsoLinks: { supplierId: string; dsoId: string }[] =
+  uniqueLinks(CASE_BUNDLES);
