@@ -114,3 +114,12 @@ export const ScorecardSchema = z.object({
   judgeNotes: z.string().nullable(),
 });
 export type Scorecard = z.infer<typeof ScorecardSchema>;
+
+export const USER_STATUSES = [
+  "active",
+  "incomplete",
+  "needs_info",
+  "onboarding",
+  "blocked",
+] as const;
+export type UserStatus = (typeof USER_STATUSES)[number];

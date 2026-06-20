@@ -5,6 +5,7 @@ import {
   boolean,
   jsonb,
   timestamp,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------------------
@@ -50,12 +51,13 @@ export const meters = pgTable("meters", {
   status: text("status").notNull().default("active"), // active | removed | construction
 });
 
-export const customers = pgTable("customers", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull(),
   address: text("address").notNull(), // Lieferadresse
   billingAddress: text("billing_address"), // Rechnungsadresse (may differ)
+  status: text("status").notNull().default("active"), // active|incomplete|needs_info|onboarding|blocked
   supplierId: text("supplier_id")
     .notNull()
     .references(() => suppliers.id),
@@ -63,6 +65,15 @@ export const customers = pgTable("customers", {
     .notNull()
     .references(() => marketLocations.id),
 });
+
+export const supplierDsos = pgTable(
+  "supplier_dsos",
+  {
+    supplierId: text("supplier_id").notNull().references(() => suppliers.id),
+    dsoId: text("dso_id").notNull().references(() => dsos.id),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.supplierId, t.dsoId] }) }),
+);
 
 // ---------------------------------------------------------------------------
 // Work + history. See spec §5–§7.
@@ -72,7 +83,7 @@ export const cases = pgTable("cases", {
   id: text("id").primaryKey(),
   customerId: text("customer_id")
     .notNull()
-    .references(() => customers.id),
+    .references(() => users.id),
   intent: text("intent").notNull(),
   source: text("source").notNull(), // customer | system
   title: text("title").notNull(),
