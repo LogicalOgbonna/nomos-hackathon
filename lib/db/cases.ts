@@ -5,7 +5,7 @@ import {
   actions,
   calls,
   cases,
-  customers,
+  users,
   dsos,
   marketLocations,
   meterOperators,
@@ -185,7 +185,7 @@ export async function listEntities(): Promise<{
   suppliers: any[];
   dsos: any[];
   meterOperators: any[];
-  customers: any[];
+  users: any[];
   marketLocations: any[];
   meters: any[];
 }> {
@@ -193,14 +193,14 @@ export async function listEntities(): Promise<{
     supplierRows,
     dsoRows,
     meterOperatorRows,
-    customerRows,
+    userRows,
     marketLocationRows,
     meterRows,
   ] = await Promise.all([
     db.select().from(suppliers),
     db.select().from(dsos),
     db.select().from(meterOperators),
-    db.select().from(customers),
+    db.select().from(users),
     db.select().from(marketLocations),
     db.select().from(meters),
   ]);
@@ -209,7 +209,7 @@ export async function listEntities(): Promise<{
     suppliers: supplierRows,
     dsos: dsoRows,
     meterOperators: meterOperatorRows,
-    customers: customerRows,
+    users: userRows,
     marketLocations: marketLocationRows,
     meters: meterRows,
   };
@@ -318,8 +318,8 @@ export async function startCaseCall(caseId: string): Promise<CallRow> {
   // Customer + MarketLocation give us the four facts.
   const customerRows = (await db
     .select()
-    .from(customers)
-    .where(eq(customers.id, full.customerId))
+    .from(users)
+    .where(eq(users.id, full.customerId))
     .limit(1)) as Array<{ name: string; address: string; maloId: string }>;
   const customer = customerRows[0];
 
@@ -471,9 +471,9 @@ export async function applyDecision(
         const customerId = caseRows[0]?.customerId;
         if (customerId) {
           await db
-            .update(customers)
+            .update(users)
             .set({ billingAddress })
-            .where(eq(customers.id, customerId));
+            .where(eq(users.id, customerId));
         }
       }
 
@@ -486,9 +486,9 @@ export async function applyDecision(
         const customerId = caseRows[0]?.customerId;
         if (customerId) {
           await db
-            .update(customers)
+            .update(users)
             .set({ maloId })
-            .where(eq(customers.id, customerId));
+            .where(eq(users.id, customerId));
         }
       }
 

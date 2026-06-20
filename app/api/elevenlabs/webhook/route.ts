@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { eq, or } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
-import { calls, cases, customers } from "@/lib/db/schema";
+import { calls, cases, users } from "@/lib/db/schema";
 import type { CallRow } from "@/lib/db/cases";
 import { applyDecision, startCaseCall } from "@/lib/db/cases";
 import { getConversation } from "@/lib/voice/elevenlabs";
@@ -231,9 +231,9 @@ export async function POST(req: Request) {
       let groundTruthMalo: string | undefined;
       try {
         const custRows = (await db
-          .select({ maloId: customers.maloId })
-          .from(customers)
-          .innerJoin(cases, eq(cases.customerId, customers.id))
+          .select({ maloId: users.maloId })
+          .from(users)
+          .innerJoin(cases, eq(cases.customerId, users.id))
           .where(eq(cases.id, call.caseId))
           .limit(1)) as Array<{ maloId: string }>;
         groundTruthMalo = custRows[0]?.maloId || undefined;

@@ -36,7 +36,7 @@ async function seed(): Promise<void> {
     meterOperators,
     marketLocations,
     meters,
-    customers,
+    users,
     cases,
   } = await import("@/lib/db/schema");
 
@@ -60,7 +60,7 @@ async function seed(): Promise<void> {
     CASE_BUNDLES.map((b) => b.meter),
     (r) => r.meterNumber,
   );
-  const customerRows = uniqueBy(
+  const userRows = uniqueBy(
     CASE_BUNDLES.map((b) => b.customer),
     (r) => r.id,
   );
@@ -129,14 +129,15 @@ async function seed(): Promise<void> {
     .onConflictDoNothing();
 
   await db
-    .insert(customers)
+    .insert(users)
     .values(
-      customerRows.map((c) => ({
+      userRows.map((c) => ({
         id: c.id,
         name: c.name,
         email: c.email,
         address: c.address,
         billingAddress: c.billingAddress,
+        status: "active" as const,
         supplierId: c.supplierId,
         maloId: c.maloId,
       })),
@@ -165,7 +166,7 @@ async function seed(): Promise<void> {
   console.log(
     `Seeded: ${supplierRows.length} supplier(s), ${dsoRows.length} DSO(s), ` +
       `${meterOperatorRows.length} meter operator(s), ${marketLocationRows.length} MaLo(s), ` +
-      `${meterRows.length} meter(s), ${customerRows.length} customer(s), ` +
+      `${meterRows.length} meter(s), ${userRows.length} user(s), ` +
       `${caseRows.length} case(s).`,
   );
 }
