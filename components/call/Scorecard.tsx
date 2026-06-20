@@ -29,7 +29,14 @@ function CheckRow({ label, pass }: { label: string; pass: boolean }) {
   );
 }
 
-export function Scorecard({ scorecard }: { scorecard: ScorecardType }) {
+export function Scorecard({ scorecard }: { scorecard: ScorecardType | null }) {
+  if (!scorecard) {
+    return (
+      <div className="border border-dashed border-neutral-300 bg-paper p-4 text-sm text-neutral-500">
+        Not scored yet — the call hasn’t completed (no transcript ingested).
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <div className="border border-ink bg-paper p-4">
