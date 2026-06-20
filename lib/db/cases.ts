@@ -1,0 +1,605 @@
+import { and, desc, eq, inArray } from "drizzle-orm";
+
+import { db } from "@/lib/db/client";
+import {
+  actions,
+  calls,
+  cases,
+  customers,
+  dsos,
+  marketLocations,
+  meterOperators,
+  meters,
+  reminders,
+  suppliers,
+} from "@/lib/db/schema";
+import {
+  DECISION_TO_ACTION_LOG,
+  type CaseState,
+  type Counterparty,
+  type Decision,
+} from "@/lib/types";
+import { transition } from "@/lib/core/stateMachine";
+import { buildReport } from "@/lib/core/report";
+import { startOutboundCall } from "@/lib/voice/elevenlabs";
+import { nomosFirstMessage, nomosSystemPrompt, type NomosCase } from "@/lib/voice/prompts";
+
+// ---------------------------------------------------------------------------
+// Row types — camelCase mirrors of each table (the cross-unit contract). U6/U7
+// import these, so they are explicit rather than `typeof table.$inferSelect`.
+// ---------------------------------------------------------------------------
+
+export type CaseRow = {
+  id: string;
+  customerId: string;
+  intent: string;
+  source: string;
+  title: string;
+  priority: string;
+  status: string;
+  currentCounterpartyType: string | null;
+  currentCounterpartyId: string | null;
+  groundTruth: unknown;
+  registrationStatus: string | null;
+  missingFields: unknown;
+  finalReport: string | null;
+  nextAction: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+  closedAt: Date | null;
+};
+
+export type CallRow = {
+  id: string;
+  caseId: string;
+  counterpartyType: string;
+  counterpartyId: string | null;
+  toNumber: string | null;
+  fromNumber: string | null;
+  elevenlabsConversationId: string | null;
+  twilioCallSid: string | null;
+  status: string;
+  transcriptDe: unknown;
+  transcriptEn: unknown;
+  extraction: unknown;
+  scorecard: unknown;
+  note: string | null;
+  recordingUrl: string | null;
+  createdAt: Date;
+  endedAt: Date | null;
+};
+
+export type ActionRow = {
+  id: string;
+  caseId: string;
+  seq: number;
+  type: string;
+  description: string;
+  fromCallId: string | null;
+  result: string;
+  actor: string;
+  createdAt: Date;
+};
+
+export type ReminderRow = {
+  id: string;
+  caseId: string;
+  dueAt: Date;
+  reason: string;
+  context: string | null;
+  status: string;
+  fromCallId: string | null;
+};
+
+export type FullCase = CaseRow & {
+  calls: CallRow[];
+  actions: ActionRow[];
+  reminders: ReminderRow[];
+};
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+function newId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Reads
+// ---------------------------------------------------------------------------
+
+export async function listCases(): Promise<
+  (CaseRow & { calls: Pick<CallRow, "id" | "status" | "scorecard">[] })[]
+> {
+  const caseRows = (await db
+    .select()
+    .from(cases)
+    .orderBy(desc(cases.createdAt))) as CaseRow[];
+
+  if (caseRows.length === 0) return [];
+
+  const caseIds = caseRows.map((c) => c.id);
+  const callRows = (await db
+    .select({
+      id: calls.id,
+      caseId: calls.caseId,
+      status: calls.status,
+      scorecard: calls.scorecard,
+    })
+    .from(calls)
+    .where(inArray(calls.caseId, caseIds))) as Array<{
+    id: string;
+    caseId: string;
+    status: string;
+    scorecard: unknown;
+  }>;
+
+  const byCase = new Map<string, Pick<CallRow, "id" | "status" | "scorecard">[]>();
+  for (const c of callRows) {
+    const list = byCase.get(c.caseId) ?? [];
+    list.push({ id: c.id, status: c.status, scorecard: c.scorecard });
+    byCase.set(c.caseId, list);
+  }
+
+  return caseRows.map((c) => ({ ...c, calls: byCase.get(c.id) ?? [] }));
+}
+
+export async function getCase(id: string): Promise<FullCase | null> {
+  const caseRows = (await db
+    .select()
+    .from(cases)
+    .where(eq(cases.id, id))
+    .limit(1)) as CaseRow[];
+
+  const caseRow = caseRows[0];
+  if (!caseRow) return null;
+
+  const [callRows, actionRows, reminderRows] = await Promise.all([
+    db.select().from(calls).where(eq(calls.caseId, id)).orderBy(calls.createdAt) as Promise<
+      CallRow[]
+    >,
+    db.select().from(actions).where(eq(actions.caseId, id)).orderBy(actions.seq) as Promise<
+      ActionRow[]
+    >,
+    db
+      .select()
+      .from(reminders)
+      .where(eq(reminders.caseId, id))
+      .orderBy(reminders.dueAt) as Promise<ReminderRow[]>,
+  ]);
+
+  return {
+    ...caseRow,
+    calls: callRows,
+    actions: actionRows,
+    reminders: reminderRows,
+  };
+}
+
+export async function listEntities(): Promise<{
+  suppliers: any[];
+  dsos: any[];
+  meterOperators: any[];
+  customers: any[];
+  marketLocations: any[];
+  meters: any[];
+}> {
+  const [
+    supplierRows,
+    dsoRows,
+    meterOperatorRows,
+    customerRows,
+    marketLocationRows,
+    meterRows,
+  ] = await Promise.all([
+    db.select().from(suppliers),
+    db.select().from(dsos),
+    db.select().from(meterOperators),
+    db.select().from(customers),
+    db.select().from(marketLocations),
+    db.select().from(meters),
+  ]);
+
+  return {
+    suppliers: supplierRows,
+    dsos: dsoRows,
+    meterOperators: meterOperatorRows,
+    customers: customerRows,
+    marketLocations: marketLocationRows,
+    meters: meterRows,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Action log
+// ---------------------------------------------------------------------------
+
+export async function appendAction(
+  caseId: string,
+  a: { type: string; description: string; fromCallId?: string | null; result?: string },
+): Promise<void> {
+  const existing = (await db
+    .select({ seq: actions.seq })
+    .from(actions)
+    .where(eq(actions.caseId, caseId))) as Array<{ seq: number }>;
+
+  const nextSeq =
+    existing.reduce((max, r) => (r.seq > max ? r.seq : max), 0) + 1;
+
+  await db.insert(actions).values({
+    id: newId("act"),
+    caseId,
+    seq: nextSeq,
+    type: a.type,
+    description: a.description,
+    fromCallId: a.fromCallId ?? null,
+    result: a.result ?? "success",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// State machine
+// ---------------------------------------------------------------------------
+
+export async function setState(caseId: string, to: CaseState): Promise<void> {
+  const rows = (await db
+    .select({ status: cases.status })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1)) as Array<{ status: string }>;
+
+  const current = rows[0];
+  if (!current) throw new Error(`Case not found: ${caseId}`);
+
+  // Validates the move (throws on illegal transition).
+  const next = transition(current.status as CaseState, to);
+
+  await db
+    .update(cases)
+    .set({ status: next, updatedAt: new Date() })
+    .where(eq(cases.id, caseId));
+}
+
+// ---------------------------------------------------------------------------
+// Placing the outbound call
+// ---------------------------------------------------------------------------
+
+const COUNTERPARTY_REASON: Record<Counterparty, string> = {
+  dso: "dem Netzbetreiber",
+  supplier: "dem Lieferanten",
+  meter_operator: "dem Messstellenbetreiber",
+};
+
+async function resolveCounterparty(
+  type: Counterparty,
+  id: string | null,
+): Promise<{ name: string; phone: string } | null> {
+  if (!id) return null;
+  if (type === "dso") {
+    const r = (await db.select().from(dsos).where(eq(dsos.id, id)).limit(1)) as Array<{
+      name: string;
+      phone: string;
+    }>;
+    return r[0] ? { name: r[0].name, phone: r[0].phone } : null;
+  }
+  if (type === "supplier") {
+    const r = (await db
+      .select()
+      .from(suppliers)
+      .where(eq(suppliers.id, id))
+      .limit(1)) as Array<{ name: string; phone: string }>;
+    return r[0] ? { name: r[0].name, phone: r[0].phone } : null;
+  }
+  const r = (await db
+    .select()
+    .from(meterOperators)
+    .where(eq(meterOperators.id, id))
+    .limit(1)) as Array<{ name: string; phone: string }>;
+  return r[0] ? { name: r[0].name, phone: r[0].phone } : null;
+}
+
+export async function startCaseCall(caseId: string): Promise<CallRow> {
+  const full = await getCase(caseId);
+  if (!full) throw new Error(`Case not found: ${caseId}`);
+
+  // open|waiting -> calling. Idempotent enough for the demo: only transition if
+  // we are not already in 'calling' (re-clicking Start must not throw).
+  if (full.status !== "calling") {
+    await setState(caseId, "calling");
+  }
+
+  const counterpartyType = (full.currentCounterpartyType ?? "dso") as Counterparty;
+
+  // Customer + MarketLocation give us the four facts.
+  const customerRows = (await db
+    .select()
+    .from(customers)
+    .where(eq(customers.id, full.customerId))
+    .limit(1)) as Array<{ name: string; address: string; maloId: string }>;
+  const customer = customerRows[0];
+
+  let maloId = customer?.maloId ?? "";
+  let address = customer?.address ?? "";
+  if (maloId) {
+    const maloRows = (await db
+      .select()
+      .from(marketLocations)
+      .where(eq(marketLocations.id, maloId))
+      .limit(1)) as Array<{ id: string; address: string }>;
+    if (maloRows[0]) {
+      maloId = maloRows[0].id;
+      address = maloRows[0].address || address;
+    }
+  }
+
+  const target = await resolveCounterparty(
+    counterpartyType,
+    full.currentCounterpartyId,
+  );
+  const toNumber = target?.phone ?? "";
+
+  const nomosCase: NomosCase = {
+    address,
+    malo: maloId,
+    counterparty: counterpartyType,
+    reason: `Ein festhängender Vorgang (${full.intent}) bei ${COUNTERPARTY_REASON[counterpartyType]} soll geklärt werden: ${full.title}.`,
+  };
+
+  const promptOverride = nomosSystemPrompt(nomosCase);
+  const firstMessage = nomosFirstMessage(nomosCase);
+
+  // Create the call row (status 'dialing') BEFORE dialing, so the
+  // personalization webhook can correlate to the active pending call.
+  const callId = newId("call");
+  await db.insert(calls).values({
+    id: callId,
+    caseId,
+    counterpartyType,
+    counterpartyId: full.currentCounterpartyId ?? null,
+    toNumber: toNumber || null,
+    status: "dialing",
+  });
+
+  const dynamicVariables: Record<string, string> = {
+    case_id: caseId,
+    malo: maloId,
+    address,
+    customer_name: customer?.name ?? "",
+  };
+
+  const result = await startOutboundCall({
+    toNumber,
+    dynamicVariables,
+    promptOverride,
+    firstMessage,
+  });
+
+  await db
+    .update(calls)
+    .set({
+      elevenlabsConversationId: result.conversationId,
+      twilioCallSid: result.callSid,
+    })
+    .where(eq(calls.id, callId));
+
+  await appendAction(caseId, {
+    type: "placed_call",
+    description: `Called ${target?.name ?? counterpartyType} re: ${full.title}`,
+    fromCallId: callId,
+  });
+
+  const rows = (await db
+    .select()
+    .from(calls)
+    .where(eq(calls.id, callId))
+    .limit(1)) as CallRow[];
+  return rows[0];
+}
+
+// ---------------------------------------------------------------------------
+// Applying a brain decision
+// ---------------------------------------------------------------------------
+
+function decisionDescription(decision: Decision): string {
+  const p = decision.params ?? {};
+  switch (decision.actionType) {
+    case "update_record": {
+      const val =
+        asString(p.billingAddress) ??
+        asString(p.maloId) ??
+        asString(p.missingField) ??
+        asString(p.revealedValue) ??
+        asString(p.value);
+      return val ? `Updated record: ${val}` : "Updated record";
+    }
+    case "retrigger_registration":
+      return "Re-queued Netzanmeldung; status -> resubmitted";
+    case "create_reminder": {
+      const days = typeof p.days === "number" ? p.days : undefined;
+      return days != null
+        ? `Set ${days}-day reminder`
+        : "Set reminder";
+    }
+    case "place_followup_call":
+      return `Placing follow-up call to ${asString(p.counterparty) ?? "counterparty"}`;
+    case "handoff_email":
+      return "Flagged: routed to email agent";
+    case "escalate_human":
+      return `Escalated to human${asString(p.reason) ? ` (${asString(p.reason)})` : ""}`;
+    case "close":
+      return "Closed case";
+    default:
+      return decision.rationale;
+  }
+}
+
+export async function applyDecision(
+  caseId: string,
+  decision: Decision,
+  fromCallId?: string | null,
+): Promise<void> {
+  const params = decision.params ?? {};
+
+  // 1. ONE action row, typed via the decision -> action-log map.
+  await appendAction(caseId, {
+    type: DECISION_TO_ACTION_LOG[decision.actionType],
+    description: decisionDescription(decision),
+    fromCallId: fromCallId ?? null,
+  });
+
+  // 2. Mutate the DB per the action type.
+  switch (decision.actionType) {
+    case "update_record": {
+      const billingAddress = asString(params.billingAddress);
+      const maloId = asString(params.maloId);
+      const missingField = asString(params.missingField);
+
+      if (billingAddress) {
+        const caseRows = (await db
+          .select({ customerId: cases.customerId })
+          .from(cases)
+          .where(eq(cases.id, caseId))
+          .limit(1)) as Array<{ customerId: string }>;
+        const customerId = caseRows[0]?.customerId;
+        if (customerId) {
+          await db
+            .update(customers)
+            .set({ billingAddress })
+            .where(eq(customers.id, customerId));
+        }
+      }
+
+      if (maloId) {
+        const caseRows = (await db
+          .select({ customerId: cases.customerId })
+          .from(cases)
+          .where(eq(cases.id, caseId))
+          .limit(1)) as Array<{ customerId: string }>;
+        const customerId = caseRows[0]?.customerId;
+        if (customerId) {
+          await db
+            .update(customers)
+            .set({ maloId })
+            .where(eq(customers.id, customerId));
+        }
+      }
+
+      if (missingField) {
+        // Record the resolved field on the case (clears the missing entry).
+        await db
+          .update(cases)
+          .set({ missingFields: [], updatedAt: new Date() })
+          .where(eq(cases.id, caseId));
+      }
+      break;
+    }
+
+    case "retrigger_registration":
+      await db
+        .update(cases)
+        .set({ registrationStatus: "resubmitted", updatedAt: new Date() })
+        .where(eq(cases.id, caseId));
+      break;
+
+    case "create_reminder": {
+      const days = typeof params.days === "number" ? params.days : 7;
+      const dueAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      await db.insert(reminders).values({
+        id: newId("rem"),
+        caseId,
+        dueAt,
+        reason: asString(params.reason) ?? `Callback in ${days} day(s)`,
+        context: asString(params.context) ?? null,
+        fromCallId: fromCallId ?? null,
+      });
+      break;
+    }
+
+    case "place_followup_call": {
+      const counterparty = asString(params.counterparty);
+      if (counterparty) {
+        await db
+          .update(cases)
+          .set({ currentCounterpartyType: counterparty, updatedAt: new Date() })
+          .where(eq(cases.id, caseId));
+      }
+      break;
+    }
+
+    case "handoff_email":
+    case "escalate_human":
+    case "close":
+      // No side-effect mutation beyond the action + state transition.
+      break;
+  }
+
+  // 3. Transition state.
+  await setState(caseId, decision.nextState);
+
+  // 4. On close, assemble the final report from the action log + stamp closedAt.
+  if (decision.nextState === "closed") {
+    const full = await getCase(caseId);
+    if (full) {
+      const report = buildReport({
+        caseTitle: full.title,
+        intent: full.intent,
+        actions: full.actions.map((a) => ({
+          seq: a.seq,
+          type: a.type,
+          description: a.description,
+        })),
+        outcome: decision.rationale,
+      });
+      await db
+        .update(cases)
+        .set({ finalReport: report, closedAt: new Date(), updatedAt: new Date() })
+        .where(eq(cases.id, caseId));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Personalization-webhook correlation
+// ---------------------------------------------------------------------------
+
+export async function getPendingCallContext(): Promise<{
+  caseId: string;
+  counterparty: string;
+  case: FullCase;
+} | null> {
+  // Most recent case in 'calling' state that has a 'dialing'/'queued' call.
+  const callingCases = (await db
+    .select()
+    .from(cases)
+    .where(eq(cases.status, "calling"))
+    .orderBy(desc(cases.updatedAt))) as CaseRow[];
+
+  for (const c of callingCases) {
+    const pending = (await db
+      .select({ id: calls.id, counterpartyType: calls.counterpartyType })
+      .from(calls)
+      .where(
+        and(eq(calls.caseId, c.id), inArray(calls.status, ["dialing", "queued"])),
+      )
+      .orderBy(desc(calls.createdAt))
+      .limit(1)) as Array<{ id: string; counterpartyType: string }>;
+
+    if (pending[0]) {
+      const full = await getCase(c.id);
+      if (full) {
+        return {
+          caseId: c.id,
+          counterparty: pending[0].counterpartyType,
+          case: full,
+        };
+      }
+    }
+  }
+
+  return null;
+}
