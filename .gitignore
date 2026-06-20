@@ -2,3 +2,10 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# node / next
+node_modules/
+.next/
+next-env.d.ts
+drizzle/
+.vercel/
