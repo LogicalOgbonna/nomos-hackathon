@@ -12,6 +12,7 @@ import {
   meters,
   reminders,
   suppliers,
+  supplierDsos,
 } from "@/lib/db/schema";
 import {
   DECISION_TO_ACTION_LOG,
@@ -188,6 +189,7 @@ export async function listEntities(): Promise<{
   users: any[];
   marketLocations: any[];
   meters: any[];
+  supplierDsos: any[];
 }> {
   const [
     supplierRows,
@@ -196,6 +198,7 @@ export async function listEntities(): Promise<{
     userRows,
     marketLocationRows,
     meterRows,
+    supplierDsoRows,
   ] = await Promise.all([
     db.select().from(suppliers),
     db.select().from(dsos),
@@ -203,6 +206,7 @@ export async function listEntities(): Promise<{
     db.select().from(users),
     db.select().from(marketLocations),
     db.select().from(meters),
+    db.select().from(supplierDsos),
   ]);
 
   return {
@@ -212,6 +216,7 @@ export async function listEntities(): Promise<{
     users: userRows,
     marketLocations: marketLocationRows,
     meters: meterRows,
+    supplierDsos: supplierDsoRows,
   };
 }
 
