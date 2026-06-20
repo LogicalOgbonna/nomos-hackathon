@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nomos Voice Ops</title>
+    <link rel="icon" href="{{ url_for('static', filename='nomos-symbol.svg') }}" type="image/svg+xml" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand" aria-label="Nomos Voice Ops">
+        <img src="{{ url_for('static', filename='nomos-symbol.svg') }}" alt="" />
+        <span>Voice Ops</span>
+      </div>
+      <div class="ticker" aria-label="Energy market ticker">
+        <span>EPEX Spot Today</span>
+        <div class="ticker-track">
+          <b>Now</b><em>0.00</em><b>Low</b><em class="ok">-0.02</em><b>High</b><em class="bad">194.17</em><b>Spread</b><em>194.19</em>
+        </div>
+        <span>EUR/MWh</span>
+      </div>
+      <button id="refreshCalls" class="icon-button" type="button" title="Refresh calls" aria-label="Refresh calls">
+        <i data-lucide="refresh-cw"></i>
+      </button>
+    </header>
+
+    <main class="shell">
+      <section class="hero">
+        <p class="eyebrow">DSO clearing agent</p>
+        <h1>Voice agents for stalled energy cases.</h1>
+        <p class="lede">Nomos-style case workbench for AI-assisted DSO calls: queue a case, pass structured context into ElevenLabs, then collect the call result as an operational note.</p>
+      </section>
+
+      <section class="workspace" aria-label="Voice agent workspace">
+        <aside class="case-list">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Queue</p>
+              <h2>Stuck cases</h2>
+            </div>
+            <span id="configStatus" class="pill">Checking</span>
+          </div>
+          <div id="cases"></div>
+        </aside>
+
+        <section class="case-detail" aria-live="polite">
+          <div id="selectedCase" class="selected-empty">
+            <i data-lucide="radio-tower"></i>
+            <p>Select a case to prepare a DSO clearing call.</p>
+          </div>
+        </section>
+
+        <aside class="activity">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Calls</p>
+              <h2>Activity</h2>
+            </div>
+          </div>
+          <div id="calls" class="call-list"></div>
+        </aside>
+      </section>
+    </main>
+  </body>
+</html>

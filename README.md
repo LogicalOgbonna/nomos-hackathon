@@ -22,8 +22,9 @@ rails and onto a phone call. This agent makes that call:
 
 ## Stack
 
-- **ElevenLabs** — voice / conversation
-- **Twilio** — placing the phone call
+- **Flask** — backend and static frontend shell
+- **ElevenLabs Conversational AI** — voice agent and Twilio outbound calls
+- **Nomos-inspired UI** — Soehne font, stark borders, compact ticker, Nomos symbol
 
 ## Reference
 
@@ -31,4 +32,35 @@ Project brief and resources: https://github.com/nomos-energy/voice-agent
 
 ## Getting started
 
-_TBD — setup instructions as we build._
+```bash
+python3 -m pip install -r requirements.txt
+cp .env.example .env
+python3 app.py
+```
+
+Open http://127.0.0.1:5000.
+
+The app runs in dry-run mode by default. It will prepare and log the ElevenLabs outbound-call request
+without dialing anyone.
+
+To place real calls, fill these values in `.env` and explicitly enable calls:
+
+```bash
+ELEVENLABS_API_KEY=...
+ELEVENLABS_AGENT_ID=...
+ELEVENLABS_AGENT_PHONE_NUMBER_ID=...
+ELEVENLABS_CALLS_ENABLED=true
+```
+
+The ElevenLabs agent should allow the relevant client overrides if you want the app to pass a
+case-specific first message and system prompt. Keep the agent's first sentence disclosure intact:
+it must say it is an AI assistant calling for Nomos.
+
+## App routes
+
+- `GET /` — workbench UI
+- `GET /api/cases` — demo stuck cases
+- `POST /api/calls` — create an ElevenLabs outbound call or dry-run payload
+- `GET /api/calls` — local call activity
+- `GET /api/calls/<id>` — poll an ElevenLabs conversation when a conversation id exists
+- `POST /api/webhooks/elevenlabs` — lightweight webhook receiver for post-call updates
