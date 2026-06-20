@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { display, body, mono } from "@/lib/fonts";
 
 export const metadata: Metadata = {
   title: "Nomos Voice Agent",
@@ -10,7 +11,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${mono.variable}`}
+    >
       <body>{children}</body>
     </html>
   );

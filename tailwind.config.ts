@@ -16,7 +16,7 @@ export default {
       fontFamily: {
         display: ["var(--font-display)", "system-ui", "sans-serif"],
         sans: ["var(--font-body)", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: { sheet: "0 1px 3px rgba(10,10,10,0.10), 0 8px 24px rgba(10,10,10,0.08)" },
       keyframes: {
