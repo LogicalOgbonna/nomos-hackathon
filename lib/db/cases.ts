@@ -341,7 +341,10 @@ export async function startCaseCall(caseId: string): Promise<CallRow> {
     counterpartyType,
     full.currentCounterpartyId,
   );
-  const toNumber = target?.phone ?? "";
+  // Single counterparty number, persona-switched (the two-number design): every
+  // desk routes to the same clerk number when ELEVENLABS_COUNTERPARTY_NUMBER is
+  // set; fall back to the entity's own phone otherwise.
+  const toNumber = process.env.ELEVENLABS_COUNTERPARTY_NUMBER || target?.phone || "";
 
   const nomosCase: NomosCase = {
     address,
