@@ -9,11 +9,41 @@
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   </head>
-  <body>
-    <header class="topbar">
-      <div class="brand" aria-label="Nomos Voice Ops">
+  <body class="sidebar-open">
+    <aside id="appSidebar" class="app-sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand">
         <img src="{{ url_for('static', filename='nomos-symbol.svg') }}" alt="" />
-        <span>Voice Ops</span>
+        <span>Nomos Ops</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="#cases" class="sidebar-link active" data-screen-link="cases" title="Cases">
+          <i data-lucide="list-checks"></i>
+          <span>Cases</span>
+        </a>
+        <a href="#agents" class="sidebar-link" data-screen-link="agents" title="Agents">
+          <i data-lucide="bot"></i>
+          <span>Builder</span>
+        </a>
+        <a href="#activity" class="sidebar-link" data-screen-link="activity" title="Calls">
+          <i data-lucide="phone-call"></i>
+          <span>Calls</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="eyebrow">Mode</span>
+        <span class="pill dry">Dry run</span>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="sidebarToggle" class="icon-button" type="button" title="Toggle sidebar" aria-label="Toggle sidebar" aria-controls="appSidebar" aria-expanded="true">
+          <i data-lucide="menu"></i>
+        </button>
+        <div class="brand" aria-label="Nomos Voice Ops">
+          <img src="{{ url_for('static', filename='nomos-symbol.svg') }}" alt="" />
+          <span>Voice Ops</span>
+        </div>
       </div>
       <div class="ticker" aria-label="Energy market ticker">
         <span>EPEX Spot Today</span>
@@ -22,46 +52,210 @@
         </div>
         <span>EUR/MWh</span>
       </div>
-      <button id="refreshCalls" class="icon-button" type="button" title="Refresh calls" aria-label="Refresh calls">
+      <button id="topRefreshCalls" class="icon-button" type="button" title="Refresh calls" aria-label="Refresh calls">
         <i data-lucide="refresh-cw"></i>
       </button>
     </header>
 
     <main class="shell">
-      <section class="hero">
-        <p class="eyebrow">DSO clearing agent</p>
-        <h1>Voice agents for stalled energy cases.</h1>
-        <p class="lede">Nomos-style case workbench for AI-assisted DSO calls: queue a case, pass structured context into ElevenLabs, then collect the call result as an operational note.</p>
-      </section>
-
-      <section class="workspace" aria-label="Voice agent workspace">
-        <aside class="case-list">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Queue</p>
-              <h2>Stuck cases</h2>
-            </div>
+      <section class="screen active" data-screen="cases" aria-label="Case calls">
+        <div class="screen-header">
+          <div>
+            <p class="eyebrow">Case calls</p>
+            <h1>Resolve stuck DSO cases.</h1>
+          </div>
+          <div class="screen-actions">
             <span id="configStatus" class="pill">Checking</span>
           </div>
-          <div id="cases"></div>
-        </aside>
+        </div>
 
-        <section class="case-detail" aria-live="polite">
-          <div id="selectedCase" class="selected-empty">
-            <i data-lucide="radio-tower"></i>
-            <p>Select a case to prepare a DSO clearing call.</p>
-          </div>
+        <section class="workbench-grid" aria-label="Voice agent workbench">
+          <aside id="casesPanel" class="case-list">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Queue</p>
+                <h2>Stuck cases</h2>
+              </div>
+            </div>
+            <div id="cases"></div>
+          </aside>
+
+          <section class="case-detail" aria-live="polite">
+            <div id="selectedCase" class="selected-empty">
+              <i data-lucide="radio-tower"></i>
+              <p>Select a case to prepare a DSO clearing call.</p>
+            </div>
+          </section>
         </section>
+      </section>
 
-        <aside class="activity">
+      <section class="screen" data-screen="agents" aria-label="Agent builder">
+        <div class="screen-header">
+          <div>
+            <p class="eyebrow">No-code builder</p>
+            <h1>Build voice agents.</h1>
+          </div>
+          <div class="screen-actions">
+            <button id="newAgent" class="primary-button" type="button">
+              <i data-lucide="plus"></i>
+              New agent
+            </button>
+          </div>
+        </div>
+
+        <section class="builder-layout">
+          <aside id="agentLibrary" class="agent-library">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Library</p>
+                <h2>Saved agents</h2>
+              </div>
+            </div>
+            <div id="agents" class="agent-list"></div>
+          </aside>
+
+          <section class="builder-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Builder</p>
+                <h2>Design, test, deploy</h2>
+              </div>
+            </div>
+            <form id="agentForm" class="agent-form">
+              <input id="agentId" name="id" type="hidden" />
+              <div class="builder-steps" aria-label="Agent builder stages">
+                <span class="builder-step active">Design</span>
+                <span class="builder-step">Test</span>
+                <span class="builder-step">Deploy</span>
+              </div>
+              <div class="builder-section">
+                <p class="eyebrow">Identity</p>
+                <div class="field">
+                  <label for="agentName">Name</label>
+                  <input id="agentName" name="name" placeholder="DSO Reminder Agent" required />
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="agentTaskType">Task type</label>
+                    <select id="agentTaskType" name="task_type">
+                      <option>DSO case clearing</option>
+                      <option>Meter data verification</option>
+                      <option>Move-in date correction</option>
+                      <option>Escalation follow-up</option>
+                      <option>Missing response reminder</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="agentLanguage">Language</label>
+                    <select id="agentLanguage" name="language">
+                      <option>German</option>
+                      <option>English</option>
+                      <option>German and English</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="agentTone">Tone</label>
+                    <select id="agentTone" name="tone">
+                      <option>Professional, concise, calm</option>
+                      <option>Warm, patient, helpful</option>
+                      <option>Direct, polite, escalation-focused</option>
+                      <option>Technical, precise, careful</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="agentVoice">Voice style</label>
+                    <select id="agentVoice" name="voice">
+                      <option>Professional German energy operations</option>
+                      <option>Calm, precise, technical German</option>
+                      <option>Confident escalation specialist</option>
+                      <option>Friendly customer operations voice</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="agentRole">Role</label>
+                  <input id="agentRole" name="role" value="Nomos AI operations assistant" />
+                </div>
+              </div>
+
+              <div class="builder-section">
+                <p class="eyebrow">Conversation</p>
+                <div class="field">
+                  <label for="agentFirstMessage">First message</label>
+                  <textarea id="agentFirstMessage" name="first_message">Guten Tag, ich bin ein KI-Assistent im Auftrag von Nomos. Ich rufe zu Fall {case_id} an und moechte kurz klaeren, warum der Vorgang noch offen ist.</textarea>
+                </div>
+                <div class="field">
+                  <label for="agentGoal">Goal</label>
+                  <textarea id="agentGoal" name="goal">Learn why the customer case is stuck, what exact correction or missing item is needed, the accountable DSO team, and the expected completion date.</textarea>
+                </div>
+                <div class="field">
+                  <label for="agentGuardrails">Guardrails</label>
+                  <textarea id="agentGuardrails" name="guardrails">Disclose AI status as the first sentence. Do not pretend to be human. Use only provided case data. Read long identifiers digit by digit when confirming.</textarea>
+                </div>
+              </div>
+
+              <div class="builder-section">
+                <p class="eyebrow">Outcome</p>
+                <div class="field">
+                  <label for="agentEscalationPolicy">Escalation policy</label>
+                  <textarea id="agentEscalationPolicy" name="escalation_policy">If the clerk cannot resolve the case, ask for a named owner, department, reference number, and next callback window.</textarea>
+                </div>
+                <div class="field">
+                  <label for="agentSuccessCriteria">Success criteria</label>
+                  <textarea id="agentSuccessCriteria" name="success_criteria">The agent obtains the blocker reason, next action owner, deadline, and reference number.</textarea>
+                </div>
+                <div class="field">
+                  <label for="agentElevenLabsId">ElevenLabs agent id</label>
+                  <input id="agentElevenLabsId" name="elevenlabs_agent_id" placeholder="Filled after deploy, or paste an existing id" />
+                </div>
+              </div>
+
+              <div id="builderOutput" class="builder-output" hidden></div>
+              <div class="form-actions">
+                <button class="secondary-button" type="button" id="cancelAgent">Reset</button>
+                <button class="secondary-button" type="button" id="testAgent">
+                  <i data-lucide="flask-conical"></i>
+                  Test
+                </button>
+                <button class="secondary-button" type="button" id="deployAgent">
+                  <i data-lucide="rocket"></i>
+                  Deploy
+                </button>
+                <button class="primary-button" type="submit">
+                  <i data-lucide="save"></i>
+                  Save draft
+                </button>
+              </div>
+            </form>
+          </section>
+        </section>
+      </section>
+
+      <section class="screen" data-screen="activity" aria-label="Call activity">
+        <div class="screen-header">
+          <div>
+            <p class="eyebrow">Calls</p>
+            <h1>Review activity.</h1>
+          </div>
+          <div class="screen-actions">
+            <button id="refreshCalls" class="secondary-button" type="button">
+              <i data-lucide="refresh-cw"></i>
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <section id="callActivity" class="activity activity-screen">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">Calls</p>
-              <h2>Activity</h2>
+              <p class="eyebrow">Timeline</p>
+              <h2>Call activity</h2>
             </div>
           </div>
           <div id="calls" class="call-list"></div>
-        </aside>
+        </section>
       </section>
     </main>
   </body>

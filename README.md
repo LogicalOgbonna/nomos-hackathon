@@ -56,10 +56,56 @@ The ElevenLabs agent should allow the relevant client overrides if you want the 
 case-specific first message and system prompt. Keep the agent's first sentence disclosure intact:
 it must say it is an AI assistant calling for Nomos.
 
+## Agent library
+
+Agent profiles are saved in `data/agents.json`.
+
+Employees can create agents from the right-side **Agents** panel in the app. The builder is no-code:
+
+1. Click `+` in **Agents**.
+2. Choose task type, language, tone, and voice style.
+3. Write the first message, goal, guardrails, escalation policy, and success criteria.
+4. Click **Save draft**.
+5. Click **Test** to generate a safe mock conversation against the selected case.
+6. Click **Deploy** to create a hosted ElevenLabs agent when credentials are configured.
+7. Select the agent in the case workbench and click **Start call**.
+
+Each agent stores:
+
+- name and role
+- voice/personality style
+- optional ElevenLabs agent id
+- first message template
+- goal
+- guardrails
+- escalation policy
+- success criteria
+- draft/test/deploy status
+
+Supported template variables in the first message are:
+
+- `{case_id}`
+- `{customer_name}`
+- `{market_location_id}`
+- `{meter_number}`
+- `{dso_name}`
+- `{case_status}`
+- `{nomos_next_step}`
+- `{operator_name}`
+
+The backend code that turns a saved agent into an ElevenLabs call payload lives in `app.py`,
+specifically `build_elevenlabs_payload()` and `agent_prompt()`.
+
 ## App routes
 
 - `GET /` — workbench UI
 - `GET /api/cases` — demo stuck cases
+- `GET /api/agents` — saved agent library
+- `POST /api/agents` — create a new saved agent
+- `PATCH /api/agents/<id>` — update a saved agent
+- `DELETE /api/agents/<id>` — delete a saved agent
+- `POST /api/agents/<id>/test` — generate a safe mock test conversation
+- `POST /api/agents/<id>/deploy` — deploy a saved agent to ElevenLabs or return a dry-run deployment preview
 - `POST /api/calls` — create an ElevenLabs outbound call or dry-run payload
 - `GET /api/calls` — local call activity
 - `GET /api/calls/<id>` — poll an ElevenLabs conversation when a conversation id exists
