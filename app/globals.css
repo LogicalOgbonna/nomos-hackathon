@@ -5,10 +5,46 @@
 :root {
   --paper: #000000;
   --ink: #F4F5F6;
+  --voltage: #C6F24A;
+  --scrollbar-thumb: color-mix(in srgb, var(--voltage) 50%, transparent);
+  --scrollbar-thumb-hover: var(--voltage);
 }
 
 html {
   scrollbar-gutter: stable;
+}
+
+/* Custom themed scrollbars — light-yellow (voltage) accent on the dark UI.
+   Firefox uses scrollbar-color/width; WebKit/Chromium use the pseudo-elements. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  /* transparent border + padding-box clip = a thin pill inset from the edges */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 body {
