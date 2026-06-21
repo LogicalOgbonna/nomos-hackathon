@@ -19,10 +19,10 @@ export function DataTable<T>({
   empty?: string;
 }) {
   return (
-    <div className="overflow-hidden rounded-card border border-hairline bg-white">
-      <table className="w-full border-collapse text-sm">
+    <div className="w-full overflow-hidden rounded-card border border-hairline bg-panel">
+      <table className="w-full border-collapse text-sm text-ink">
         <thead>
-          <tr className="border-b border-hairline text-left text-xs uppercase tracking-wider text-ink/50">
+          <tr className="border-b border-hairline text-left text-xs uppercase tracking-wider text-ink-dim">
             {columns.map((c) => (
               <th key={String(c.key)} className="px-4 py-2.5 font-medium">{c.label}</th>
             ))}
@@ -32,13 +32,13 @@ export function DataTable<T>({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length + (actions ? 1 : 0)} className="px-4 py-8 text-center text-ink/40">
+              <td colSpan={columns.length + (actions ? 1 : 0)} className="px-4 py-8 text-center text-ink-faint">
                 {empty}
               </td>
             </tr>
           ) : (
             rows.map((row) => (
-              <tr key={rowKey(row)} className="group border-b border-hairline last:border-0 hover:bg-paper">
+              <tr key={rowKey(row)} className="group border-b border-hairline last:border-0 hover:bg-raised">
                 {columns.map((c) => (
                   <td key={String(c.key)} className={`px-4 py-3 align-middle ${c.mono ? "font-mono text-[13px]" : ""}`}>
                     {c.render ? c.render(row) : String((row as Record<string, unknown>)[String(c.key)] ?? "—")}

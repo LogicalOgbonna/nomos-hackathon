@@ -7,6 +7,10 @@
   --ink: #F4F5F6;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background: var(--paper);
   color: var(--ink);
