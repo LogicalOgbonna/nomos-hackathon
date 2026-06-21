@@ -5,7 +5,7 @@
 export function AudioPlayer({ recordingUrl }: { recordingUrl?: string | null }) {
   if (!recordingUrl) {
     return (
-      <div className="border border-dashed border-neutral-400 bg-neutral-50 px-4 py-6 text-center text-sm text-neutral-500">
+      <div className="border border-dashed border-line2 bg-panel px-4 py-6 text-center text-sm text-ink-faint">
         No recording available for this call.
       </div>
     );

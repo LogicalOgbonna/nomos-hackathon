@@ -16,10 +16,14 @@ function Turn({ turn }: { turn: TranscriptTurn | undefined }) {
   return (
     <div
       className={`border-l-2 px-3 py-2 ${
-        isAgent ? "border-ink bg-neutral-100" : "border-neutral-300 bg-paper"
+        isAgent ? "border-voltage bg-raised" : "border-line2 bg-panel"
       }`}
     >
-      <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
+      <div
+        className={`mb-0.5 text-[10px] font-semibold uppercase tracking-widest ${
+          isAgent ? "text-voltage" : "text-ink-faint"
+        }`}
+      >
         {roleLabel(turn.role)}
       </div>
       <div className="text-sm leading-snug text-ink">{turn.text}</div>
@@ -38,7 +42,7 @@ export function TranscriptColumns({
 
   if (rowCount === 0) {
     return (
-      <div className="border border-dashed border-neutral-400 bg-neutral-50 px-4 py-6 text-center text-sm text-neutral-500">
+      <div className="border border-dashed border-line2 bg-panel px-4 py-6 text-center text-sm text-ink-faint">
         No transcript available for this call.
       </div>
     );
@@ -47,11 +51,11 @@ export function TranscriptColumns({
   const rows = Array.from({ length: rowCount }, (_, i) => i);
 
   return (
-    <div className="grid grid-cols-2 gap-px border border-ink bg-ink">
-      <div className="bg-paper px-3 py-2 text-xs font-semibold uppercase tracking-widest text-neutral-600">
+    <div className="grid grid-cols-2 gap-px border border-hairline bg-hairline">
+      <div className="bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-widest text-ink-faint">
         German
       </div>
-      <div className="bg-paper px-3 py-2 text-xs font-semibold uppercase tracking-widest text-neutral-600">
+      <div className="bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-widest text-ink-faint">
         English
       </div>
       {rows.map((i) => (

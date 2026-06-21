@@ -13,7 +13,11 @@ export function StartCaseButton({ caseId }: { caseId: string }) {
     setError(null);
     try {
       const res = await fetch(`/api/cases/${caseId}/start`, { method: "POST" });
-      if (!res.ok) throw new Error(`Start failed (${res.status})`);
+      if (!res.ok) {
+        // Surface the server's message (e.g. the concurrency-limit text on 429).
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? `Start failed (${res.status})`);
+      }
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Start failed");
@@ -32,7 +36,7 @@ export function StartCaseButton({ caseId }: { caseId: string }) {
       >
         {loading ? "Starting…" : "Start case"}
       </button>
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      {error && <span className="text-xs text-escalate">{error}</span>}
     </div>
   );
 }
