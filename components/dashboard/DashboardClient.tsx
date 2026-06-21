@@ -1,12 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NeedsHumanCard } from "@/components/dashboard/NeedsHumanCard";
 import { LiveNowCard } from "@/components/dashboard/LiveNowCard";
 import { KpiStrip } from "@/components/dashboard/KpiStrip";
 import { RecentCalls } from "@/components/dashboard/RecentCalls";
+import { RemindersChip } from "@/components/dashboard/RemindersChip";
 
 export function DashboardClient({ initial }: { initial: any }) {
   const [data, setData] = useState(initial);
+
+  const refresh = useCallback(async () => {
+    const res = await fetch("/api/dashboard", { cache: "no-store" });
+    if (res.ok) setData(await res.json());
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -26,6 +32,7 @@ export function DashboardClient({ initial }: { initial: any }) {
         <NeedsHumanCard items={data.needsHuman} />
         <LiveNowCard items={data.live} />
       </div>
+      <RemindersChip reminders={data.reminders ?? []} onRefresh={refresh} />
       <KpiStrip kpis={data.kpis} />
       <RecentCalls calls={data.recentCalls} />
     </div>
