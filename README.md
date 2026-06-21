@@ -13,6 +13,59 @@ autonomous, repeatable, and demoable on command, and every call is **auto-graded
 > Design: `docs/superpowers/specs/2026-06-20-nomos-voice-agent-case-clearing-design.md`
 > Plan:   `docs/superpowers/plans/2026-06-20-nomos-voice-agent-case-clearing.md`
 
+---
+
+## 🏆 Why this should win the ElevenLabs side track
+
+The side challenge rewards the **best real use of ElevenLabs Conversational AI**. We
+didn't bolt voice onto a chatbot — **voice is the product**. The whole company-in-a-box
+runs on phone calls, and we lean on the parts of the ElevenLabs platform most teams
+never touch.
+
+**1. It places real outbound phone calls — autonomously, end to end.**
+Not a webpage that talks. An agent that picks up a stuck case, dials a counterparty over
+**ElevenLabs Conversational AI + native Twilio**, holds a full German conversation with
+real-time turn-taking, hangs up, and is driven entirely by the platform's lifecycle: we
+*trigger* the call from our backend and a **post-call webhook** delivers us the transcript
+to act on. The hardest thing you can do with a voice agent — a live, two-party, outbound
+call that *accomplishes a task* — is the thing we do on every click.
+
+**2. We use the personalization webhook as a runtime persona engine.**
+One counterparty phone number becomes the **DSO, the supplier, or the meter operator** on
+the fly. The ElevenLabs **personalization webhook** (`/api/elevenlabs/personalization`)
+returns the right clerk persona per call, seeded with that case's ground-truth answer key.
+So we run **agent-vs-agent**, fully autonomous, repeatable on demand — and because we own
+both sides, every call is **auto-graded**. That's the personalization webhook used as core
+architecture, not a toggle.
+
+**3. Per-call agent overrides — every call is uniquely configured.**
+Each call ships a **system-prompt + first-message override** and dynamic variables from our
+backend (`lib/voice/prompts.ts`): the German protocol, the customer's facts, the running
+summary of what prior calls learned. The agent is reprogrammed for every conversation
+without ever redeploying.
+
+**4. The protocol is voice-native — it solves problems that only exist on the phone.**
+- **EU AI Act disclosure as the literal first utterance** — *"Guten Tag, ich bin ein
+  KI-Assistent im Auftrag von Nomos."* Compliance built into the voice, not a footnote.
+- **Digit-by-digit MaLo read-back, bidirectional.** The 11-digit market location is spelled
+  *"fünf – eins – zwei …"* and every number the clerk gives is read back and confirmed —
+  because numbers-over-voice is *the* failure mode of phone agents, and we engineered it away.
+- **Win condition enforced in-conversation:** the agent won't hang up on "okay, danke" — it
+  pushes until it has a **diagnosis _and_ a concrete next step.**
+
+**5. We measure the voice itself.** Every call is scored on a **"Helga score"** — an LLM judge
+rating German naturalness, warmth, and whether the agent talked over the clerk — surfaced in
+English on the Call Review screen alongside an objective scorecard. We treat call quality as a
+first-class, measured metric, which is exactly what shipping an ElevenLabs-grade voice product
+demands.
+
+**In short:** real telephony, two live agents, runtime persona-switching, per-call overrides,
+a voice-first protocol with regulatory compliance baked into the first word, and closed-loop
+quality scoring of the speech — German-native, deployed on Vercel, 87 passing tests. This is
+ElevenLabs Conversational AI used to the edge of what the platform can do.
+
+---
+
 ## Stack
 
 - **Next.js 15** (App Router) on **Vercel** — all server work is API routes + Vercel Cron.
@@ -112,7 +165,7 @@ for prosody tuning and the real "Helga test."
 ## Tests & build
 
 ```bash
-npm test          # 57 pure-logic tests (state machine, brain, report, prompts, persona, scorecard)
+npm test          # 87 pure-logic tests (state machine, brain, report, summary, prompts, persona, scorecard)
 npm run typecheck # tsc --noEmit
 npm run build     # production build (all routes compile DB-free)
 ```
