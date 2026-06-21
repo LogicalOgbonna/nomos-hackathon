@@ -43,10 +43,10 @@ export function CaseCard({ data }: { data: CaseCardData }) {
   return (
     <Link
       href={`/cases/${data.id}`}
-      className="block border border-neutral-300 bg-[var(--paper)] p-3 transition-colors hover:border-[var(--ink)]"
+      className="block border border-hairline rounded-card bg-white p-3 transition-colors hover:border-ink"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="font-mono text-xs text-neutral-500">{data.id}</span>
+        <span className="font-mono text-xs text-ink/50">{data.id}</span>
         {glyph && (
           <span className={`text-sm font-bold ${glyph.className}`} title="Latest call win condition">
             {glyph.glyph}
@@ -54,7 +54,7 @@ export function CaseCard({ data }: { data: CaseCardData }) {
         )}
       </div>
       <div className="mt-1 text-sm font-medium capitalize">{intentLabel(data.intent)}</div>
-      <div className="mt-1 text-xs text-neutral-600">
+      <div className="mt-1 text-xs text-ink/60">
         Counterparty: <span className="capitalize">{counterpartyLabel(data.currentCounterpartyType)}</span>
       </div>
     </Link>
