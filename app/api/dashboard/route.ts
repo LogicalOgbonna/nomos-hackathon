@@ -9,14 +9,16 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const allCases = await db.select().from(cases);
-    const recentCalls = await db.select().from(calls).orderBy(desc(calls.createdAt)).limit(8);
+    // All calls feed the KPIs; recentCalls is only the UI list (limit 8).
+    const allCalls = await db.select().from(calls).orderBy(desc(calls.createdAt));
+    const recentCalls = allCalls.slice(0, 8);
     const needsHuman = allCases.filter((c) => c.status === "needs_human");
     const live = allCases.filter((c) => c.status === "calling");
     const pendingReminders = await db.select().from(reminders).where(eq(reminders.status, "pending"));
     const today = new Date().toISOString().slice(0, 10);
     const kpis = computeKpis(
       allCases.map((c) => ({ status: c.status })),
-      recentCalls.map((c) => ({ createdAt: c.createdAt, scorecard: c.scorecard as any })),
+      allCalls.map((c) => ({ createdAt: c.createdAt, scorecard: c.scorecard as any })),
       today,
     );
     return NextResponse.json({
