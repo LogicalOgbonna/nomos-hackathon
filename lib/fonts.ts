@@ -1,5 +1,4 @@
-import { Space_Grotesk, Inter } from "next/font/google";
-import { GeistMono } from "geist/font/mono";
+import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
 
 export const display = Space_Grotesk({
   subsets: ["latin"],
@@ -13,5 +12,8 @@ export const body = Inter({
   display: "swap",
 });
 
-export const mono = GeistMono;
-// GeistMono exposes .variable = "--font-geist-mono"
+export const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono", // keep the var name so tailwind fontFamily.mono is unchanged
+  display: "swap",
+});

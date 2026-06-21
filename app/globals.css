@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --paper: #fafaf8;
-  --ink: #0a0a0a;
+  --paper: #000000;
+  --ink: #F4F5F6;
 }
 
 body {
