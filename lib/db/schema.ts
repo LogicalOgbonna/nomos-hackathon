@@ -87,6 +87,7 @@ export const cases = pgTable("cases", {
   intent: text("intent").notNull(),
   source: text("source").notNull(), // customer | system
   title: text("title").notNull(),
+  description: text("description"),
   priority: text("priority").notNull().default("medium"),
   status: text("status").notNull().default("open"),
   currentCounterpartyType: text("current_counterparty_type"), // dso | supplier | meter_operator

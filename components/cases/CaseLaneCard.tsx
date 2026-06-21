@@ -5,6 +5,7 @@ export type BoardCall = { id: string; status: string; scorecard: Scorecard | nul
 export type BoardCase = {
   id: string;
   title?: string;
+  description?: string | null;
   intent: string;
   status: string;
   currentCounterpartyType: string | null;

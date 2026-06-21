@@ -39,7 +39,31 @@ async function seed(): Promise<void> {
     users,
     supplierDsos,
     cases,
+    calls,
+    reminders,
+    actions,
   } = await import("@/lib/db/schema");
+
+  // --reset / SEED_RESET=1 wipes the world + work tables before seeding so the
+  // DB exactly reflects the fixtures (plain inserts use onConflictDoNothing and
+  // never delete stale rows or apply edits to existing ones). Destructive:
+  // removes all cases, calls, reminders, and actions (demo history).
+  const reset = process.argv.includes("--reset") || process.env.SEED_RESET === "1";
+  if (reset) {
+    // Delete children before parents to satisfy FK constraints.
+    await db.delete(actions);
+    await db.delete(reminders);
+    await db.delete(calls);
+    await db.delete(cases);
+    await db.delete(users);
+    await db.delete(meters);
+    await db.delete(supplierDsos);
+    await db.delete(marketLocations);
+    await db.delete(meterOperators);
+    await db.delete(dsos);
+    await db.delete(suppliers);
+    console.log("Reset: wiped all world + work tables.");
+  }
 
   const supplierRows = uniqueBy(
     CASE_BUNDLES.map((b) => b.supplier),
@@ -159,6 +183,7 @@ async function seed(): Promise<void> {
         intent: c.intent,
         source: c.source,
         title: c.title,
+        description: c.description,
         priority: c.priority,
         currentCounterpartyType: c.currentCounterpartyType,
         currentCounterpartyId: c.currentCounterpartyId,

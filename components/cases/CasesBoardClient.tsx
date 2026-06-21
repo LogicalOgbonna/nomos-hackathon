@@ -76,7 +76,18 @@ export function CasesBoardClient({ cases }: { cases: BoardCase[] }) {
               {selected.title || selected.intent.replace(/_/g, " ")}
             </div>
           </div>
-          <div className="flex-1" />
+          <div className="min-w-0 flex-1">
+            {selected.description ? (
+              <>
+                <div className="mb-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-ink-faint">
+                  Case description
+                </div>
+                <p className="max-w-[680px] text-[13px] leading-snug text-ink-dim line-clamp-2">
+                  {selected.description}
+                </p>
+              </>
+            ) : null}
+          </div>
           <div className="flex shrink-0 gap-2">
             {selected.calls && selected.calls.length > 0 && (
               <Link

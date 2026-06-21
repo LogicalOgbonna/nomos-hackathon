@@ -26,6 +26,7 @@ interface DetailReminder {
 interface CaseDetail {
   id: string;
   title?: string;
+  description?: string | null;
   intent: Intent | string;
   status: string;
   currentCounterpartyType: string | null;
@@ -104,6 +105,17 @@ export default async function CaseDetailPage({
           <StartCaseButton caseId={data.id} />
         </div>
       </header>
+
+      {data.description && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+            Case description
+          </h2>
+          <p className="rounded-card border border-hairline bg-panel p-4 text-sm leading-relaxed text-ink-dim">
+            {data.description}
+          </p>
+        </section>
+      )}
 
       <section className="mt-6">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">

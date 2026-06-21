@@ -36,6 +36,7 @@ export type CaseRow = {
   intent: string;
   source: string;
   title: string;
+  description: string | null;
   priority: string;
   status: string;
   currentCounterpartyType: string | null;

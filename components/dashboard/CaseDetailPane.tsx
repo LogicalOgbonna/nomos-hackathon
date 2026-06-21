@@ -10,6 +10,7 @@ type DetailAction = { seq: number; type: string; description: string; result: st
 type FullCase = {
   id: string;
   title: string;
+  description: string | null;
   intent: string;
   status: string;
   currentCounterpartyType: string | null;
@@ -101,6 +102,17 @@ export function CaseDetailPane({ caseId }: { caseId: string | null }) {
             <div className="font-mono text-[11px] text-ink-faint">Counterparty</div>
           </div>
         </div>
+
+        {data.description && (
+          <div className="mb-[18px]">
+            <div className="mb-2">
+              <Label>Case description</Label>
+            </div>
+            <p className="rounded-lg border border-hairline bg-panel p-3.5 text-[13px] leading-relaxed text-ink-dim">
+              {data.description}
+            </p>
+          </div>
+        )}
 
         <div className="mb-3">
           <Label>Action timeline</Label>
