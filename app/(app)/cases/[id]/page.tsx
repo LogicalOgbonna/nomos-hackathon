@@ -116,7 +116,7 @@ export default async function CaseDetailPage({
               <StatusBadge status={data.status} />
             </div>
           </div>
-          <StartCaseButton caseId={data.id} />
+          <StartCaseButton caseId={data.id} status={data.status} />
         </div>
       </header>
 

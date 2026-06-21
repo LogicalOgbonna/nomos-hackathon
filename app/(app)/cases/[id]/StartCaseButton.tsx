@@ -3,10 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function StartCaseButton({ caseId }: { caseId: string }) {
+export function StartCaseButton({
+  caseId,
+  status,
+}: {
+  caseId: string;
+  status?: string;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A closed case is terminal — nothing to start.
+  if (status === "closed") return null;
+  // A call is already in flight; starting another makes no sense.
+  const inFlight = status === "calling" || status === "processing";
 
   async function start() {
     setLoading(true);
@@ -31,10 +42,10 @@ export function StartCaseButton({ caseId }: { caseId: string }) {
       <button
         type="button"
         onClick={start}
-        disabled={loading}
-        className="border border-[var(--ink)] bg-[var(--ink)] px-4 py-1.5 text-sm font-medium text-[var(--paper)] transition-opacity hover:opacity-80 disabled:opacity-50"
+        disabled={loading || inFlight}
+        className="border border-[var(--ink)] bg-[var(--ink)] px-4 py-1.5 text-sm font-medium text-[var(--paper)] transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {loading ? "Starting…" : "Start case"}
+        {loading ? "Starting…" : inFlight ? "In progress…" : "Start case"}
       </button>
       {error && <span className="text-xs text-escalate">{error}</span>}
     </div>
