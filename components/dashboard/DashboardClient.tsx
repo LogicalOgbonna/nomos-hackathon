@@ -1,18 +1,21 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { NeedsHumanCard } from "@/components/dashboard/NeedsHumanCard";
-import { LiveNowCard } from "@/components/dashboard/LiveNowCard";
-import { KpiStrip } from "@/components/dashboard/KpiStrip";
-import { RecentCalls } from "@/components/dashboard/RecentCalls";
-import { RemindersChip } from "@/components/dashboard/RemindersChip";
+import { useEffect, useState } from "react";
+import { QueuesRail } from "@/components/dashboard/QueuesRail";
+import { NeedsHumanList, type NeedsHumanItem } from "@/components/dashboard/NeedsHumanList";
+import { CaseDetailPane } from "@/components/dashboard/CaseDetailPane";
 
-export function DashboardClient({ initial }: { initial: any }) {
-  const [data, setData] = useState(initial);
+type DashboardData = {
+  needsHuman: NeedsHumanItem[];
+  queues: { needs_human: number; calling: number; waiting: number; closed: number; all: number };
+  counterparties: Record<string, number>;
+  kpis: { resolutionRate: number; avgHelga: number | null; readbackAccuracy: number | null };
+};
 
-  const refresh = useCallback(async () => {
-    const res = await fetch("/api/dashboard", { cache: "no-store" });
-    if (res.ok) setData(await res.json());
-  }, []);
+export function DashboardClient({ initial }: { initial: DashboardData | null }) {
+  const [data, setData] = useState<DashboardData | null>(initial);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initial?.needsHuman[0]?.id ?? null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -22,19 +25,26 @@ export function DashboardClient({ initial }: { initial: any }) {
       if (res.ok && active) setData(await res.json());
     }
     const t = setInterval(tick, 4000);
-    return () => { active = false; clearInterval(t); };
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
   }, []);
 
-  if (!data) return <div className="text-sm text-ink/50">No data — seed the database.</div>;
+  if (!data) {
+    return <div className="p-6 text-sm text-ink-dim">No data — seed the database.</div>;
+  }
+
+  const validSelection =
+    selectedId && data.needsHuman.some((c) => c.id === selectedId)
+      ? selectedId
+      : data.needsHuman[0]?.id ?? null;
+
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <NeedsHumanCard items={data.needsHuman} />
-        <LiveNowCard items={data.live} />
-      </div>
-      <RemindersChip reminders={data.reminders ?? []} onRefresh={refresh} />
-      <KpiStrip kpis={data.kpis} />
-      <RecentCalls calls={data.recentCalls} />
+    <div className="grid min-h-0 flex-1 grid-cols-[212px_1fr_460px]">
+      <QueuesRail queues={data.queues} counterparties={data.counterparties} kpis={data.kpis} />
+      <NeedsHumanList items={data.needsHuman} selectedId={validSelection} onSelect={setSelectedId} />
+      <CaseDetailPane caseId={validSelection} />
     </div>
   );
 }

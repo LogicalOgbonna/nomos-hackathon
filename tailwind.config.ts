@@ -2,6 +2,10 @@ import type { Config } from "tailwindcss";
 
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  safelist: [
+    "text-green", "text-amber", "text-escalate", "text-ink-faint",
+    "border-green/40", "border-amber/40", "border-escalate/40", "border-ink-faint/40",
+  ],
   theme: {
     extend: {
       colors: {
