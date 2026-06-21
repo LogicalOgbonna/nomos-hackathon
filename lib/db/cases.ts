@@ -133,7 +133,8 @@ export async function listCases(): Promise<
       scorecard: calls.scorecard,
     })
     .from(calls)
-    .where(inArray(calls.caseId, caseIds))) as Array<{
+    .where(inArray(calls.caseId, caseIds))
+    .orderBy(calls.createdAt)) as Array<{
     id: string;
     caseId: string;
     status: string;
@@ -308,9 +309,60 @@ async function resolveCounterparty(
   return r[0] ? { name: r[0].name, phone: r[0].phone } : null;
 }
 
+// In-flight call statuses — a row sits in one of these from dial until the
+// post-call webhook flips it to 'completed'. Used to count live conversations.
+const ACTIVE_CALL_STATUSES = ["dialing", "queued"] as const;
+
+// ElevenLabs caps simultaneous conversations per plan. Free tier ≈ 4. Override
+// via env if you upgrade. We never let in-flight calls exceed this, so the
+// (N+1)th Start is refused cleanly instead of getting a 429 mid-dial and
+// stranding a case in 'calling'.
+export const MAX_CONCURRENT_CALLS = Number(
+  process.env.ELEVENLABS_MAX_CONCURRENT_CALLS ?? "4",
+);
+
+/** Thrown when a new call would exceed MAX_CONCURRENT_CALLS. Route maps to 429. */
+export class CallConcurrencyLimitError extends Error {
+  readonly active: number;
+  readonly limit: number;
+  constructor(active: number, limit: number) {
+    super(
+      `All ${limit} call lines are busy (${active} in progress). Wait for a call to finish, then try again.`,
+    );
+    this.name = "CallConcurrencyLimitError";
+    this.active = active;
+    this.limit = limit;
+  }
+}
+
+/** Count calls currently in flight across all cases (status dialing|queued). */
+async function countActiveCalls(excludeCaseId?: string): Promise<number> {
+  const rows = (await db
+    .select({ id: calls.id, caseId: calls.caseId })
+    .from(calls)
+    .where(inArray(calls.status, ACTIVE_CALL_STATUSES as unknown as string[]))) as Array<{
+    id: string;
+    caseId: string;
+  }>;
+  return excludeCaseId
+    ? rows.filter((r) => r.caseId !== excludeCaseId).length
+    : rows.length;
+}
+
 export async function startCaseCall(caseId: string): Promise<CallRow> {
   const full = await getCase(caseId);
   if (!full) throw new Error(`Case not found: ${caseId}`);
+
+  // Concurrency guard — only meaningful when we actually place calls. In dry-run
+  // mode rows never reach 'completed' (no webhook), so enforcing here would jam
+  // local testing after a few clicks. Count active calls for OTHER cases so
+  // re-clicking Start on this case isn't blocked by its own in-flight row.
+  if (process.env.ELEVENLABS_CALLS_ENABLED === "true") {
+    const active = await countActiveCalls(caseId);
+    if (active >= MAX_CONCURRENT_CALLS) {
+      throw new CallConcurrencyLimitError(active, MAX_CONCURRENT_CALLS);
+    }
+  }
 
   // open|waiting -> calling. Idempotent enough for the demo: only transition if
   // we are not already in 'calling' (re-clicking Start must not throw).

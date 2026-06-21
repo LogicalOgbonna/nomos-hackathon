@@ -78,7 +78,7 @@ export function CasesBoardClient({ cases }: { cases: BoardCase[] }) {
           </div>
           <div className="flex-1" />
           <div className="flex shrink-0 gap-2">
-            {selected.calls && selected.calls[0] && (
+            {selected.calls && selected.calls.length > 0 && (
               <Link
                 href={`/calls/${selected.calls[selected.calls.length - 1].id}`}
                 className="whitespace-nowrap rounded-md border border-line2 px-3.5 py-2 text-[12.5px] font-medium text-ink"
