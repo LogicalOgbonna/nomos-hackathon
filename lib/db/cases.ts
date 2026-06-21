@@ -578,7 +578,16 @@ export async function startCaseCall(caseId: string): Promise<CallRow> {
 
   // open|waiting -> calling. Idempotent enough for the demo: only transition if
   // we are not already in 'calling' (re-clicking Start must not throw).
-  if (full.status !== "calling") {
+  if (full.status === "needs_human") {
+    // Human override: `needs_human` is terminal for the autonomous loop, but an
+    // operator who took over the case can place a call manually. Bypass the
+    // state machine (which has no legal needs_human -> calling edge), same as
+    // resolveCase bypasses it for a manual close.
+    await db
+      .update(cases)
+      .set({ status: "calling", updatedAt: new Date() })
+      .where(eq(cases.id, caseId));
+  } else if (full.status !== "calling") {
     await setState(caseId, "calling");
   }
 
