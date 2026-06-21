@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { Scorecard as ScorecardType, TranscriptTurn } from "@/lib/types";
 import { TranscriptColumns } from "@/components/call/TranscriptColumns";
 import { Scorecard } from "@/components/call/Scorecard";
@@ -18,7 +19,10 @@ interface CallReview {
 
 async function fetchCall(id: string): Promise<CallReview | null> {
   try {
-    const base = process.env.PUBLIC_URL || "";
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    const proto = h.get("x-forwarded-proto") ?? "http";
+    const base = host ? `${proto}://${host}` : process.env.PUBLIC_URL || "";
     const res = await fetch(`${base}/api/calls/${id}`, { cache: "no-store" });
     if (!res.ok) return null;
     return (await res.json()) as CallReview;

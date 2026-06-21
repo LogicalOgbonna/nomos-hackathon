@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import type { Intent, Scorecard } from "@/lib/types";
 import { StatusBadge } from "@/components/case/StatusBadge";
 import { ActionTimeline, type ActionItem } from "@/components/case/ActionTimeline";
@@ -35,7 +36,10 @@ interface CaseDetail {
 }
 
 async function fetchCase(id: string): Promise<CaseDetail | null> {
-  const base = process.env.PUBLIC_URL || "";
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  const base = host ? `${proto}://${host}` : process.env.PUBLIC_URL || "";
   try {
     const res = await fetch(`${base}/api/cases/${id}`, { cache: "no-store" });
     if (!res.ok) return null;
