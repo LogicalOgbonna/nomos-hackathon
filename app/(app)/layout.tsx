@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavLink } from "@/components/ui/NavLink";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
@@ -19,9 +19,7 @@ export default function AppLayout({ children }: Readonly<{ children: React.React
           <ul className="space-y-1">
             {NAV.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="block rounded-control border border-transparent px-3 py-1.5 text-sm hover:border-hairline">
-                  {item.label}
-                </Link>
+                <NavLink href={item.href}>{item.label}</NavLink>
               </li>
             ))}
           </ul>
