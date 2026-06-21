@@ -17,22 +17,44 @@ export function UserForm({ suppliers, dsos, meterOperators, supplierDsos, initia
     meterStatus: initial?.meterStatus ?? "active",
   });
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
 
   const dsoIds = allowedDsoIds(f.supplierId, supplierDsos);
   const allowedDsos = dsos.filter((d: any) => dsoIds.includes(d.id));
 
+  function parseError(j: any): string {
+    if (j.error && typeof j.error === "object") {
+      const fieldErrors = Object.values(j.error.fieldErrors ?? {}).flat();
+      return "Please check the fields and try again." + (fieldErrors.length ? " " + (fieldErrors[0] as string) : "");
+    }
+    return typeof j.error === "string" ? j.error : "Something went wrong.";
+  }
+
   async function save() {
     setBusy(true);
+    setError(null);
     const url = initial?.id ? `/api/admin/users/${initial.id}` : "/api/admin/users";
     const res = await fetch(url, { method: initial?.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, billingAddress: f.billingAddress || null }) });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      setError(parseError(j));
+      setBusy(false);
+      return;
+    }
     setBusy(false);
-    if (res.ok) onDone();
+    onDone();
   }
 
   async function makeCase() {
     if (!initial?.id) return;
-    await fetch(`/api/admin/users/${initial.id}/create-case`, { method: "POST" });
+    setError(null);
+    const res = await fetch(`/api/admin/users/${initial.id}/create-case`, { method: "POST" });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      setError(parseError(j));
+      return;
+    }
     onDone();
   }
 
@@ -80,6 +102,7 @@ export function UserForm({ suppliers, dsos, meterOperators, supplierDsos, initia
         <Button variant="primary" className="mb-3 w-full" onClick={makeCase}>Create case from missing info →</Button>
       ) : null}
 
+      {error ? <div className="mb-3 rounded-control border border-escalate/40 bg-escalate/5 px-3 py-2 text-sm text-escalate">{error}</div> : null}
       <div className="mt-2 flex justify-end gap-2">
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="primary" disabled={busy || !f.name} onClick={save}>{busy ? "Saving…" : "Save"}</Button>
