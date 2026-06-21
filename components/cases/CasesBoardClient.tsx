@@ -1,0 +1,100 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { CASE_STATES, type CaseState } from "@/lib/types";
+import { CaseLaneCard, type BoardCase } from "@/components/cases/CaseLaneCard";
+import { laneFor } from "@/lib/ui/derive";
+
+const LANE_META: Record<CaseState, { name: string; dot: string; note: string }> = {
+  open: { name: "Open", dot: "bg-ink-faint", note: "empty" },
+  calling: { name: "Calling", dot: "bg-voltage", note: "empty" },
+  processing: { name: "Processing", dot: "bg-ink-faint", note: "empty" },
+  waiting: { name: "Waiting", dot: "bg-blue", note: "empty" },
+  needs_human: { name: "Needs human", dot: "bg-amber", note: "routed inline from calling" },
+  closed: { name: "Closed", dot: "bg-green", note: "empty" },
+};
+
+export function CasesBoardClient({ cases }: { cases: BoardCase[] }) {
+  const byLane = new Map<CaseState, BoardCase[]>();
+  for (const s of CASE_STATES) byLane.set(s, []);
+  for (const c of cases) byLane.get(laneFor(c.status))!.push(c);
+
+  const [selectedId, setSelectedId] = useState<string | null>(cases[0]?.id ?? null);
+  const selected = cases.find((c) => c.id === selectedId) ?? null;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-6 gap-px bg-hairline">
+        {CASE_STATES.map((state) => {
+          const meta = LANE_META[state];
+          const items = byLane.get(state)!;
+          return (
+            <div key={state} className="flex min-h-0 flex-col bg-paper px-3 py-3.5">
+              <div className="mb-3 flex shrink-0 items-center gap-1.5">
+                <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+                <span className="flex-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim">
+                  {meta.name}
+                </span>
+                <span className="font-mono text-[11px] text-ink-dim">{items.length}</span>
+              </div>
+              {items.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line2 px-2 text-center text-[11px] leading-tight text-ink-faint">
+                  {meta.note}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5 overflow-y-auto">
+                  {items.map((c) => (
+                    <CaseLaneCard
+                      key={c.id}
+                      data={c}
+                      selected={c.id === selectedId}
+                      onSelect={() => setSelectedId(c.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <div className="flex shrink-0 items-center gap-6 border-t border-hairline bg-panel px-[22px] py-3.5">
+          <div className="w-[300px] shrink-0">
+            <div className="mb-1.5 flex items-center gap-2">
+              <span className="whitespace-nowrap font-mono text-[10px] text-ink-faint">
+                {selected.id}
+              </span>
+              <span className="rounded border border-amber/40 px-1.5 py-px font-mono text-[10px] capitalize text-amber">
+                {selected.intent.replace(/_/g, " ")}
+              </span>
+              <span className="font-mono text-[10px] capitalize text-ink-faint">
+                {selected.status.replace(/_/g, " ")}
+              </span>
+            </div>
+            <div className="text-sm font-semibold leading-tight tracking-tight text-ink">
+              {selected.title || selected.intent.replace(/_/g, " ")}
+            </div>
+          </div>
+          <div className="flex-1" />
+          <div className="flex shrink-0 gap-2">
+            {selected.calls && selected.calls[0] && (
+              <Link
+                href={`/calls/${selected.calls[selected.calls.length - 1].id}`}
+                className="whitespace-nowrap rounded-md border border-line2 px-3.5 py-2 text-[12.5px] font-medium text-ink"
+              >
+                Open call review
+              </Link>
+            )}
+            <Link
+              href={`/cases/${selected.id}`}
+              className="whitespace-nowrap rounded-md bg-amber px-4 py-2 text-[12.5px] font-semibold text-black"
+            >
+              Open case ↗
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
