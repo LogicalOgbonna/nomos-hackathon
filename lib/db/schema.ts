@@ -97,6 +97,9 @@ export const cases = pgTable("cases", {
   missingFields: jsonb("missing_fields"), // string[]
   finalReport: text("final_report"),
   nextAction: jsonb("next_action"),
+  summary: jsonb("summary"), // CaseSummary — running structured state (layer 1)
+  summaryNarrative: text("summary_narrative"), // human/prompt prose (layer 2)
+  summaryUpdatedAt: timestamp("summary_updated_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   closedAt: timestamp("closed_at"),

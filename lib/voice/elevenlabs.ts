@@ -90,6 +90,38 @@ export async function startOutboundCall(
   };
 }
 
+/**
+ * Fetch the recorded audio for a finished conversation. ElevenLabs Conversational
+ * AI does NOT hand back a public recording URL in its post-call webhook — the
+ * audio is served from this authenticated endpoint, keyed by conversation id.
+ * Returns the raw bytes + content type so a route can stream them to the browser.
+ */
+export async function getConversationAudio(
+  id: string,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey) {
+    throw new Error("ELEVENLABS_API_KEY is not set");
+  }
+
+  const res = await fetch(
+    `${CONVERSATION_URL}/${encodeURIComponent(id)}/audio`,
+    { method: "GET", headers: { "xi-api-key": apiKey } },
+  );
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(
+      `ElevenLabs getConversationAudio failed: ${res.status} ${res.statusText} ${body}`,
+    );
+  }
+
+  return {
+    body: await res.arrayBuffer(),
+    contentType: res.headers.get("content-type") || "audio/mpeg",
+  };
+}
+
 /** Fetch a finished conversation (transcript + analysis) by id. */
 export async function getConversation(id: string): Promise<unknown> {
   const apiKey = process.env.ELEVENLABS_API_KEY;

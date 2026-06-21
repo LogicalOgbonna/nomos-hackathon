@@ -81,7 +81,7 @@ export function UserForm({ suppliers, dsos, meterOperators, supplierDsos, initia
         </select>
       </Field>
 
-      <div className="my-4 rounded-card border border-hairline bg-white p-3">
+      <div className="my-4 rounded-card border border-hairline bg-panel p-3">
         <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink/50">Grid connection</div>
         <Field label="MaLo (11 digits)"><input className={`${inputClass} font-mono`} value={f.maloId} onChange={(e) => set("maloId", e.target.value)} placeholder="50312478901" /></Field>
         <Field label="MaLo address"><input className={inputClass} value={f.maloAddress} onChange={(e) => set("maloAddress", e.target.value)} /></Field>

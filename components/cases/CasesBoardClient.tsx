@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryState, parseAsString } from "nuqs";
 import { CASE_STATES, type CaseState } from "@/lib/types";
 import { CaseLaneCard, type BoardCase } from "@/components/cases/CaseLaneCard";
 import { laneFor } from "@/lib/ui/derive";
@@ -14,13 +16,70 @@ const LANE_META: Record<CaseState, { name: string; dot: string; note: string }> 
   closed: { name: "Closed", dot: "bg-green", note: "empty" },
 };
 
-export function CasesBoardClient({ cases }: { cases: BoardCase[] }) {
+export function CasesBoardClient({ cases: initialCases }: { cases: BoardCase[] }) {
+  const [cases, setCases] = useState<BoardCase[]>(initialCases);
+
+  // Live-poll the board so lanes stay in sync with agent-driven and
+  // Start-call transitions — matches the dashboard's 4s refresh.
+  useEffect(() => {
+    let active = true;
+    async function tick() {
+      if (document.hidden) return;
+      try {
+        const res = await fetch("/api/cases", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as unknown;
+        if (Array.isArray(data)) setCases(data as BoardCase[]);
+      } catch {
+        /* transient network error — keep last good board */
+      }
+    }
+    const t = setInterval(tick, 4000);
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
+  }, []);
+
   const byLane = new Map<CaseState, BoardCase[]>();
   for (const s of CASE_STATES) byLane.set(s, []);
   for (const c of cases) byLane.get(laneFor(c.status))!.push(c);
 
-  const [selectedId, setSelectedId] = useState<string | null>(cases[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useQueryState(
+    "case",
+    parseAsString.withDefault(initialCases[0]?.id ?? ""),
+  );
   const selected = cases.find((c) => c.id === selectedId) ?? null;
+
+  const router = useRouter();
+  const [starting, setStarting] = useState(false);
+  const [startErr, setStartErr] = useState<string | null>(null);
+
+  async function startCall(caseId: string) {
+    setStarting(true);
+    setStartErr(null);
+    try {
+      const res = await fetch(`/api/cases/${caseId}/start`, { method: "POST" });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? `Start failed (${res.status})`);
+      }
+      // Reflect the calling transition on the board immediately.
+      const fresh = await fetch("/api/cases", { cache: "no-store" });
+      if (fresh.ok) {
+        const data = (await fresh.json()) as unknown;
+        if (Array.isArray(data)) setCases(data as BoardCase[]);
+      }
+      router.refresh();
+    } catch (e) {
+      setStartErr(e instanceof Error ? e.message : "Start failed");
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const selectedLane = selected ? laneFor(selected.status) : null;
+  const canStartCall = selectedLane !== null && selectedLane !== "calling" && selectedLane !== "closed";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -88,7 +147,12 @@ export function CasesBoardClient({ cases }: { cases: BoardCase[] }) {
               </>
             ) : null}
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            {startErr && (
+              <span className="max-w-[180px] truncate text-[11px] text-escalate" title={startErr}>
+                {startErr}
+              </span>
+            )}
             {selected.calls && selected.calls.length > 0 && (
               <Link
                 href={`/calls/${selected.calls[selected.calls.length - 1].id}`}
@@ -96,6 +160,16 @@ export function CasesBoardClient({ cases }: { cases: BoardCase[] }) {
               >
                 Open call review
               </Link>
+            )}
+            {canStartCall && (
+              <button
+                type="button"
+                onClick={() => startCall(selected.id)}
+                disabled={starting}
+                className="whitespace-nowrap rounded-md bg-voltage px-4 py-2 text-[12.5px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {starting ? "Starting…" : "Start call"}
+              </button>
             )}
             <Link
               href={`/cases/${selected.id}`}

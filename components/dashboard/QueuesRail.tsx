@@ -1,5 +1,6 @@
 type Queues = { needs_human: number; calling: number; waiting: number; closed: number; all: number };
 type Kpis = { resolutionRate: number; avgHelga: number | null; readbackAccuracy: number | null };
+export type QueueKey = keyof Queues;
 
 const cpLabel = (k: string) =>
   k === "unassigned" ? "Unassigned" : k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -8,17 +9,21 @@ export function QueuesRail({
   queues,
   counterparties,
   kpis,
+  active,
+  onSelect,
 }: {
   queues: Queues;
   counterparties: Record<string, number>;
   kpis: Kpis;
+  active: QueueKey;
+  onSelect: (key: QueueKey) => void;
 }) {
-  const rows: { label: string; value: number; dot: string; hot?: boolean }[] = [
-    { label: "Needs human", value: queues.needs_human, dot: "bg-amber", hot: queues.needs_human > 0 },
-    { label: "Calling", value: queues.calling, dot: "bg-voltage" },
-    { label: "Waiting", value: queues.waiting, dot: "bg-blue" },
-    { label: "Closed", value: queues.closed, dot: "bg-green" },
-    { label: "All cases", value: queues.all, dot: "bg-ink-faint" },
+  const rows: { key: QueueKey; label: string; value: number; dot: string; hot?: boolean }[] = [
+    { key: "needs_human", label: "Needs human", value: queues.needs_human, dot: "bg-amber", hot: queues.needs_human > 0 },
+    { key: "calling", label: "Calling", value: queues.calling, dot: "bg-voltage" },
+    { key: "waiting", label: "Waiting", value: queues.waiting, dot: "bg-blue" },
+    { key: "closed", label: "Closed", value: queues.closed, dot: "bg-green" },
+    { key: "all", label: "All cases", value: queues.all, dot: "bg-ink-faint" },
   ];
   const fleet: { label: string; value: string; color: string }[] = [
     {
@@ -39,24 +44,36 @@ export function QueuesRail({
       <div className="mb-2 px-2 font-mono text-[9.5px] uppercase tracking-[0.12em] text-ink-faint">
         Queues
       </div>
-      {rows.map((r) => (
-        <div
-          key={r.label}
-          className={`flex items-center gap-2.5 rounded-[7px] px-2.5 py-2 ${r.hot ? "bg-amber/10" : ""}`}
-        >
-          <span className={`h-[7px] w-[7px] rounded-full ${r.dot}`} />
-          <span className={`flex-1 text-[13px] ${r.hot ? "font-medium text-ink" : "text-ink-dim"}`}>
-            {r.label}
-          </span>
-          {r.hot ? (
-            <span className="rounded bg-amber px-1.5 font-mono text-[11px] font-semibold text-black">
-              {r.value}
+      {rows.map((r) => {
+        const isActive = r.key === active;
+        return (
+          <button
+            key={r.key}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onSelect(r.key)}
+            className={`flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-left transition-colors ${
+              isActive ? "bg-ink/10" : r.hot ? "bg-amber/10" : "hover:bg-ink/5"
+            }`}
+          >
+            <span className={`h-[7px] w-[7px] rounded-full ${r.dot}`} />
+            <span
+              className={`flex-1 text-[13px] ${
+                isActive || r.hot ? "font-medium text-ink" : "text-ink-dim"
+              }`}
+            >
+              {r.label}
             </span>
-          ) : (
-            <span className="font-mono text-[11px] text-ink-faint">{r.value}</span>
-          )}
-        </div>
-      ))}
+            {r.hot ? (
+              <span className="rounded bg-amber px-1.5 font-mono text-[11px] font-semibold text-black">
+                {r.value}
+              </span>
+            ) : (
+              <span className="font-mono text-[11px] text-ink-faint">{r.value}</span>
+            )}
+          </button>
+        );
+      })}
 
       <div className="mb-2 mt-[18px] px-2 font-mono text-[9.5px] uppercase tracking-[0.12em] text-ink-faint">
         Counterparty

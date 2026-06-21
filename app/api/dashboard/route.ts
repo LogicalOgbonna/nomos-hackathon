@@ -50,16 +50,21 @@ export async function GET() {
       counterparties[key] = (counterparties[key] ?? 0) + 1;
     }
 
+    const toItem = (c: (typeof allCases)[number]) => ({
+      id: c.id,
+      title: c.title,
+      intent: c.intent,
+      status: c.status,
+      counterparty: c.currentCounterpartyType,
+      createdAt: c.createdAt,
+      helga: latestScorecardByCase.get(c.id) ?? null,
+      callCount: callCountByCase.get(c.id) ?? 0,
+    });
+
     return NextResponse.json({
-      needsHuman: needsHuman.map((c) => ({
-        id: c.id,
-        title: c.title,
-        intent: c.intent,
-        counterparty: c.currentCounterpartyType,
-        createdAt: c.createdAt,
-        helga: latestScorecardByCase.get(c.id) ?? null,
-        callCount: callCountByCase.get(c.id) ?? 0,
-      })),
+      // Every case, so the UI can filter by any queue client-side.
+      cases: allCases.map(toItem),
+      needsHuman: needsHuman.map(toItem),
       live: live.map((c) => ({
         id: c.id,
         title: c.title,

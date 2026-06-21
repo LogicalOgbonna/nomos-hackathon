@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryState, parseAsStringEnum } from "nuqs";
 import { DataTable } from "@/components/ui/DataTable";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -15,7 +16,10 @@ const TABS = ["Suppliers", "DSOs", "Meter Operators", "Users"] as const;
 type Tab = (typeof TABS)[number];
 
 export function SettingsClient({ data }: { data: any }) {
-  const [tab, setTab] = useState<Tab>("Suppliers");
+  const [tab, setTab] = useQueryState<Tab>(
+    "tab",
+    parseAsStringEnum<Tab>([...TABS]).withDefault("Suppliers"),
+  );
   const [editing, setEditing] = useState<any | null>(null);
   const [adding, setAdding] = useState(false);
   const [del, setDel] = useState<{ url: string; label: string } | null>(null);

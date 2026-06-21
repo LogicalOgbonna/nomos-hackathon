@@ -5,6 +5,7 @@ export type NeedsHumanItem = {
   id: string;
   title: string;
   intent: string;
+  status: string;
   counterparty: string | null;
   createdAt: string;
   helga: Scorecard | null;
@@ -19,10 +20,16 @@ const ago = (iso: string) => {
 };
 
 export function NeedsHumanList({
+  title = "Needs human",
+  dot = "bg-amber",
+  emptyText = "All clear — nothing waiting.",
   items,
   selectedId,
   onSelect,
 }: {
+  title?: string;
+  dot?: string;
+  emptyText?: string;
   items: NeedsHumanItem[];
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -30,12 +37,12 @@ export function NeedsHumanList({
   return (
     <div className="flex min-h-0 flex-col border-r border-hairline">
       <div className="flex shrink-0 items-center gap-2.5 border-b border-hairline px-5 py-3.5">
-        <div className="text-sm font-semibold text-ink">Needs human</div>
+        <div className="text-sm font-semibold text-ink">{title}</div>
         <div className="font-mono text-[11px] text-ink-faint">{items.length} cases · oldest first</div>
       </div>
       <div className="flex-1 overflow-y-auto">
         {items.length === 0 ? (
-          <div className="p-10 text-center text-sm text-ink-faint">All clear — nothing waiting.</div>
+          <div className="p-10 text-center text-sm text-ink-faint">{emptyText}</div>
         ) : (
           items.map((row) => {
             const selected = row.id === selectedId;
@@ -49,7 +56,7 @@ export function NeedsHumanList({
                   selected ? "border-l-2 border-l-amber bg-raised" : "border-l-2 border-l-transparent"
                 }`}
               >
-                <span className="mt-1.5 h-[7px] w-[7px] shrink-0 rounded-full bg-amber" />
+                <span className={`mt-1.5 h-[7px] w-[7px] shrink-0 rounded-full ${dot}`} />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 text-sm font-semibold text-ink">{row.title}</div>
                   <div className="flex flex-wrap items-center gap-2.5">

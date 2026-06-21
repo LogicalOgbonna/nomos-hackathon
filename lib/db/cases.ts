@@ -22,6 +22,8 @@ import {
 } from "@/lib/types";
 import { transition } from "@/lib/core/stateMachine";
 import { buildReport } from "@/lib/core/report";
+import { deriveSummary, type SummaryCall } from "@/lib/core/summary";
+import { writeSummaryNarrative } from "@/lib/core/summary-narrative";
 import { startOutboundCall } from "@/lib/voice/elevenlabs";
 import { nomosFirstMessage, nomosSystemPrompt, type NomosCase } from "@/lib/voice/prompts";
 
@@ -46,6 +48,9 @@ export type CaseRow = {
   missingFields: unknown;
   finalReport: string | null;
   nextAction: unknown;
+  summary: unknown;
+  summaryNarrative: string | null;
+  summaryUpdatedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   closedAt: Date | null;
@@ -94,9 +99,16 @@ export type ReminderRow = {
 };
 
 export type FullCase = CaseRow & {
+  customer: { id: string; name: string } | null;
   calls: CallRow[];
   actions: ActionRow[];
   reminders: ReminderRow[];
+};
+
+export type FullCall = CallRow & {
+  case: { id: string; title: string; status: string } | null;
+  customer: { id: string; name: string } | null;
+  counterparty: { type: string; name: string; phone: string } | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -162,7 +174,7 @@ export async function getCase(id: string): Promise<FullCase | null> {
   const caseRow = caseRows[0];
   if (!caseRow) return null;
 
-  const [callRows, actionRows, reminderRows] = await Promise.all([
+  const [callRows, actionRows, reminderRows, userRows] = await Promise.all([
     db.select().from(calls).where(eq(calls.caseId, id)).orderBy(calls.createdAt) as Promise<
       CallRow[]
     >,
@@ -174,14 +186,107 @@ export async function getCase(id: string): Promise<FullCase | null> {
       .from(reminders)
       .where(eq(reminders.caseId, id))
       .orderBy(reminders.dueAt) as Promise<ReminderRow[]>,
+    db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(eq(users.id, caseRow.customerId))
+      .limit(1),
   ]);
 
   return {
     ...caseRow,
+    customer: userRows[0] ?? null,
     calls: callRows,
     actions: actionRows,
     reminders: reminderRows,
   };
+}
+
+export async function getCall(id: string): Promise<FullCall | null> {
+  const callRows = (await db
+    .select()
+    .from(calls)
+    .where(eq(calls.id, id))
+    .limit(1)) as CallRow[];
+
+  const callRow = callRows[0];
+  if (!callRow) return null;
+
+  // Case context (via calls.caseId) — and the case's customer (case → users).
+  const caseRows = (await db
+    .select({
+      id: cases.id,
+      title: cases.title,
+      status: cases.status,
+      customerId: cases.customerId,
+    })
+    .from(cases)
+    .where(eq(cases.id, callRow.caseId))
+    .limit(1)) as Array<{
+    id: string;
+    title: string;
+    status: string;
+    customerId: string;
+  }>;
+  const caseRow = caseRows[0];
+
+  const [customer, counterparty] = await Promise.all([
+    caseRow
+      ? db
+          .select({ id: users.id, name: users.name })
+          .from(users)
+          .where(eq(users.id, caseRow.customerId))
+          .limit(1)
+          .then((rows) => rows[0] ?? null)
+      : Promise.resolve(null),
+    // Resolve the dialed counterparty (dso / supplier / meter_operator).
+    resolveCounterparty(
+      callRow.counterpartyType as Counterparty,
+      callRow.counterpartyId,
+    ).then((c) =>
+      c ? { type: callRow.counterpartyType, name: c.name, phone: c.phone } : null,
+    ),
+  ]);
+
+  return {
+    ...callRow,
+    case: caseRow
+      ? { id: caseRow.id, title: caseRow.title, status: caseRow.status }
+      : null,
+    customer,
+    counterparty,
+  };
+}
+
+export type CustomerDetail = {
+  id: string;
+  name: string;
+  email: string;
+  address: string;
+  billingAddress: string | null;
+  status: string;
+  supplierId: string;
+  maloId: string;
+  cases: { id: string; title: string; intent: string; status: string }[];
+};
+
+export async function getCustomer(id: string): Promise<CustomerDetail | null> {
+  const userRows = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  const u = userRows[0];
+  if (!u) return null;
+
+  const caseRows = await db
+    .select({
+      id: cases.id,
+      title: cases.title,
+      intent: cases.intent,
+      status: cases.status,
+    })
+    .from(cases)
+    .where(eq(cases.customerId, id))
+    .orderBy(desc(cases.createdAt));
+
+  return { ...u, cases: caseRows };
 }
 
 export async function listEntities(): Promise<{
@@ -247,6 +352,82 @@ export async function appendAction(
     fromCallId: a.fromCallId ?? null,
     result: a.result ?? "success",
   });
+
+  // Layer-1 summary is free to recompute — keep it current after every action.
+  // Outcome may still be unknown here (e.g. placed_call), so skip the narrative.
+  await refreshSummary(caseId, { narrative: false });
+}
+
+// ---------------------------------------------------------------------------
+// Running summary (the "summary layer")
+// ---------------------------------------------------------------------------
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+/**
+ * Recompute the case summary from its durable history (action log + per-call
+ * extractions) and persist it. Layer 1 (structured `summary`) is always
+ * refreshed; layer 2 (LLM `summaryNarrative`) only when `narrative` is true —
+ * i.e. on meaningful outcome events, not on bare "placed call". Never throws:
+ * the summary is a derived view, so a failure here must not break case flow.
+ */
+export async function refreshSummary(
+  caseId: string,
+  opts: { narrative: boolean },
+): Promise<void> {
+  try {
+    const full = await getCase(caseId);
+    if (!full) return;
+
+    const counterpartyName =
+      full.currentCounterpartyType && full.currentCounterpartyId
+        ? (
+            await resolveCounterparty(
+              full.currentCounterpartyType as Counterparty,
+              full.currentCounterpartyId,
+            )
+          )?.name ?? null
+        : null;
+
+    const summaryCalls: SummaryCall[] = full.calls.map((c) => ({
+      counterpartyType: c.counterpartyType,
+      extraction: (c.extraction as SummaryCall["extraction"]) ?? null,
+    }));
+
+    const summary = deriveSummary({
+      status: full.status,
+      intent: full.intent,
+      currentCounterparty:
+        full.currentCounterpartyType && counterpartyName
+          ? { type: full.currentCounterpartyType as Counterparty, name: counterpartyName }
+          : null,
+      registrationStatus: full.registrationStatus,
+      missingFields: asStringArray(full.missingFields),
+      calls: summaryCalls,
+      actions: full.actions.map((a) => ({ type: a.type, description: a.description })),
+    });
+
+    const narrative = opts.narrative
+      ? await writeSummaryNarrative(summary)
+      : undefined;
+
+    await db
+      .update(cases)
+      .set({
+        summary,
+        summaryUpdatedAt: new Date(),
+        ...(narrative !== undefined ? { summaryNarrative: narrative } : {}),
+      })
+      .where(eq(cases.id, caseId));
+  } catch (err) {
+    console.warn(
+      `[refreshSummary] failed for ${caseId}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -270,6 +451,36 @@ export async function setState(caseId: string, to: CaseState): Promise<void> {
     .update(cases)
     .set({ status: next, updatedAt: new Date() })
     .where(eq(cases.id, caseId));
+}
+
+/**
+ * Human override: close a case from any state. The autonomous state machine
+ * treats `needs_human`/`closed` as terminal, but an operator who has taken
+ * over a case can resolve it manually, so this bypasses `transition()`.
+ */
+export async function resolveCase(caseId: string, report?: string): Promise<CaseRow> {
+  const rows = (await db
+    .select({ status: cases.status })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1)) as Array<{ status: string }>;
+  if (!rows[0]) throw new Error(`Case not found: ${caseId}`);
+
+  const updated = (await db
+    .update(cases)
+    .set({
+      status: "closed",
+      finalReport: report ?? "Resolved manually by operator.",
+      closedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(cases.id, caseId))
+    .returning()) as CaseRow[];
+
+  // Manual close — refresh the summary so the closed state is reflected.
+  await refreshSummary(caseId, { narrative: true });
+
+  return updated[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -399,16 +610,18 @@ export async function startCaseCall(caseId: string): Promise<CallRow> {
     counterpartyType,
     full.currentCounterpartyId,
   );
-  // Single counterparty number, persona-switched (the two-number design): every
-  // desk routes to the same clerk number when ELEVENLABS_COUNTERPARTY_NUMBER is
-  // set; fall back to the entity's own phone otherwise.
-  const toNumber = process.env.ELEVENLABS_COUNTERPARTY_NUMBER || target?.phone || "";
+  // Prefer the entity's own phone (editable live in the DB — no app restart to
+  // switch numbers during a demo); fall back to ELEVENLABS_COUNTERPARTY_NUMBER
+  // only when the entity has no number set.
+  const toNumber = target?.phone || process.env.ELEVENLABS_COUNTERPARTY_NUMBER || "";
 
   const nomosCase: NomosCase = {
     address,
     malo: maloId,
     counterparty: counterpartyType,
     reason: `Ein festhängender Vorgang (${full.intent}) bei ${COUNTERPARTY_REASON[counterpartyType]} soll geklärt werden: ${full.title}.`,
+    // Prime the follow-up call with what prior calls/actions learned.
+    priorContext: full.summaryNarrative ?? undefined,
   };
 
   const promptOverride = nomosSystemPrompt(nomosCase);
@@ -599,7 +812,20 @@ export async function applyDecision(
       break;
   }
 
-  // 3. Transition state.
+  // 3. Transition state. The brain only ever emits a terminal-ish next state
+  //    (waiting | calling | needs_human | closed) — never "processing" — but a
+  //    case is still in "calling" when its call ends, and the state machine only
+  //    allows calling → processing. Bridge that hop here so the decision's move
+  //    (processing → nextState) is legal. Re-entrant: if a retry already moved
+  //    the case past "calling", skip the bridge.
+  const stateRows = (await db
+    .select({ status: cases.status })
+    .from(cases)
+    .where(eq(cases.id, caseId))
+    .limit(1)) as Array<{ status: string }>;
+  if (stateRows[0]?.status === "calling") {
+    await setState(caseId, "processing");
+  }
   await setState(caseId, decision.nextState);
 
   // 4. On close, assemble the final report from the action log + stamp closedAt.
@@ -622,6 +848,10 @@ export async function applyDecision(
         .where(eq(cases.id, caseId));
     }
   }
+
+  // Outcome is now recorded and the case has moved — refresh the full summary
+  // including the LLM narrative the next call / operator reads.
+  await refreshSummary(caseId, { narrative: true });
 }
 
 // ---------------------------------------------------------------------------

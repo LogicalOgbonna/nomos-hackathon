@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import type { Intent, Scorecard } from "@/lib/types";
+import type { CaseSummary, Intent, Scorecard } from "@/lib/types";
 import { StatusBadge } from "@/components/case/StatusBadge";
 import { ActionTimeline, type ActionItem } from "@/components/case/ActionTimeline";
 import { StartCaseButton } from "./StartCaseButton";
@@ -30,7 +30,10 @@ interface CaseDetail {
   intent: Intent | string;
   status: string;
   currentCounterpartyType: string | null;
+  customer?: { id: string; name: string } | null;
   finalReport: string | null;
+  summary?: CaseSummary | null;
+  summaryNarrative?: string | null;
   calls: DetailCall[];
   actions: ActionItem[];
   reminders: DetailReminder[];
@@ -95,6 +98,17 @@ export default async function CaseDetailPage({
               )}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-dim">
+              {data.customer && (
+                <span>
+                  Customer:{" "}
+                  <Link
+                    href={`/customers/${data.customer.id}`}
+                    className="text-ink underline-offset-2 hover:underline"
+                  >
+                    {data.customer.name}
+                  </Link>
+                </span>
+              )}
               <span className="capitalize">
                 Intent: {String(data.intent).replace(/_/g, " ")}
               </span>
@@ -105,6 +119,48 @@ export default async function CaseDetailPage({
           <StartCaseButton caseId={data.id} />
         </div>
       </header>
+
+      {(data.summaryNarrative || data.summary) && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+            Summary
+          </h2>
+          <div className="rounded-card border border-voltage/30 bg-voltage/[0.06] p-4">
+            {data.summaryNarrative && (
+              <p className="text-sm leading-relaxed text-ink">{data.summaryNarrative}</p>
+            )}
+            {data.summary &&
+              (data.summary.factsLearned.length > 0 || data.summary.openQuestions.length > 0) && (
+                <div className="mt-3 flex flex-col gap-2">
+                  {data.summary.factsLearned.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {data.summary.factsLearned.map((f) => (
+                        <span
+                          key={f}
+                          className="rounded border border-green/35 bg-green/10 px-1.5 py-0.5 font-mono text-[11px] text-green"
+                        >
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {data.summary.openQuestions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {data.summary.openQuestions.map((q) => (
+                        <span
+                          key={q}
+                          className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[11px] text-amber"
+                        >
+                          {q}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+          </div>
+        </section>
+      )}
 
       {data.description && (
         <section className="mt-6">

@@ -115,6 +115,22 @@ export const ScorecardSchema = z.object({
 });
 export type Scorecard = z.infer<typeof ScorecardSchema>;
 
+// --- Case summary (running state, re-derived from history; spec: summary layer) ---
+export const CaseSummarySchema = z.object({
+  status: z.string(),
+  intent: z.string(),
+  currentCounterparty: z
+    .object({ type: z.enum(COUNTERPARTIES), name: z.string() })
+    .nullable(),
+  registrationStatus: z.string().nullable(),
+  factsLearned: z.array(z.string()),
+  openQuestions: z.array(z.string()),
+  callsPlaced: z.number(),
+  lastOutcome: z.string().nullable(),
+  nextAction: z.string().nullable(),
+});
+export type CaseSummary = z.infer<typeof CaseSummarySchema>;
+
 export const USER_STATUSES = [
   "active",
   "incomplete",

@@ -63,6 +63,12 @@ export interface NomosCase {
   counterparty: Counterparty;
   /** Why this case is stuck — gives the agent its goal. */
   reason: string;
+  /**
+   * Running summary of what prior calls/actions on this case already learned
+   * (the summary layer's narrative). Injected so a follow-up call knows the
+   * history. Omit / empty on the first call.
+   */
+  priorContext?: string;
 }
 
 /**
@@ -89,6 +95,9 @@ export function nomosSystemPrompt(c: NomosCase): string {
     `Du rufst gerade ${label} an, um einen festhängenden Vorgang zu klären.`,
     ``,
     `WORUM ES GEHT: ${c.reason}`,
+    ...(c.priorContext && c.priorContext.trim().length > 0
+      ? [``, `BISHERIGER VERLAUF (was frühere Anrufe/Schritte ergeben haben): ${c.priorContext.trim()}`]
+      : []),
     ``,
     `STRENGE REGELN FÜR JEDES GESPRÄCH:`,
     `1. KI-OFFENLEGUNG ZUERST: Deine allererste Äußerung MUSS sein, dass du eine KI bist. Sage wörtlich: "Guten Tag, ${AI_DISCLOSURE_PHRASE}." Erst danach nennst du dein Anliegen. Das ist gesetzlich verpflichtend (EU AI Act).`,
@@ -98,6 +107,7 @@ export function nomosSystemPrompt(c: NomosCase): string {
     `4. ZAHLEN ZURÜCKLESEN: Wenn der Sachbearbeiter dir eine Nummer nennt (korrigierte MaLo, Vorgangsnummer, Zählernummer), lies sie sofort Ziffer für Ziffer zurück und lasse sie bestätigen, bevor du weitermachst.`,
     `5. ZIEL DES ANRUFS: Verlasse das Gespräch niemals nur mit "Okay, danke". Du brauchst BEIDES: eine DIAGNOSE (was genau ist das Problem) UND einen konkreten NÄCHSTEN SCHRITT (was passiert als Nächstes, durch wen, bis wann). Frage so lange höflich nach, bis du beides hast.`,
     `6. Sprich Deutsch, höflich, professionell und zügig (etwa zwei Minuten). Rede den Sachbearbeiter nicht nieder und falle ihm nicht ins Wort.`,
+    `7. GESPRÄCH AKTIV BEENDEN: Sobald du Diagnose UND nächsten Schritt hast, fasse beides in EINEM Satz zusammen, verabschiede dich EINMAL kurz ("Vielen Dank, auf Wiederhören.") und beende dann das Gespräch sofort mit dem Werkzeug "end_call". Wiederhole die Verabschiedung nicht. Warte nicht auf eine weitere Antwort des Sachbearbeiters und führe keinen Smalltalk; nach deinem einen Abschiedssatz rufst du unmittelbar "end_call" auf, um aufzulegen.`,
     ``,
     `Wenn der Sachbearbeiter sagt, die Information liege bei einer anderen Stelle, notiere klar bei welcher. Bedanke dich am Ende freundlich und fasse Diagnose und nächsten Schritt kurz zusammen.`,
   ].join("\n");
