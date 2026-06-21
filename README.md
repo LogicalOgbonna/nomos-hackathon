@@ -1,112 +1,118 @@
-# Voice Agent — Nomos Hackathon
+# Nomos Voice Agent — Autonomous Case Clearing
 
-An AI voice agent that makes German energy-market **clearing calls** and clears the case on its own.
+An AI agent that clears stuck German energy-market cases by **placing phone calls** — to the
+grid operator (DSO), a supplier, or a meter operator, **never the customer**. It picks up a
+case, runs the whole German call autonomously (disclosing it's an AI, reading the 11-digit
+**MaLo** back digit-by-digit), extracts the outcome, **takes the resulting action**, and
+either closes the case with a written report or escalates to a human.
 
-## What it does
+We build **both sides** of the call: the Nomos caller agent *and* a persona-switching
+counterparty "clerk" agent seeded with each case's answer key — so the full loop is
+autonomous, repeatable, and demoable on command, and every call is **auto-graded in English**.
 
-When an automated message bounces or a grid operator never replies, the case falls off the automated
-rails and onto a phone call. This agent makes that call:
-
-1. Takes a structured case file.
-2. Places the call (via Twilio) and navigates the phone menu.
-3. Runs the whole German conversation with a clerk — no human steering.
-4. Reads long numbers back one digit at a time to confirm them.
-5. After hanging up, extracts the key facts as clean structured data, writes a short plain-language
-   note, and triggers the right next action.
-
-## Rules
-
-- The agent **must say it is an AI** as its first words to a person (EU AI Act).
-- It only ever uses the **made-up data** provided. Never real customer details.
-- It only ever calls the **practice clerk** number, never a real grid operator.
+> Design: `docs/superpowers/specs/2026-06-20-nomos-voice-agent-case-clearing-design.md`
+> Plan:   `docs/superpowers/plans/2026-06-20-nomos-voice-agent-case-clearing.md`
 
 ## Stack
 
-- **Flask** — backend and static frontend shell
-- **ElevenLabs Conversational AI** — voice agent and Twilio outbound calls
-- **Nomos-inspired UI** — Soehne font, stark borders, compact ticker, Nomos symbol
+- **Next.js 15** (App Router) on **Vercel** — all server work is API routes + Vercel Cron.
+- **ElevenLabs Conversational AI** with a **custom OpenAI LLM key** — handles STT/TTS/turn-taking,
+  dials out through Twilio. We trigger calls and receive a webhook when they end.
+- **OpenAI** (`gpt-4o-mini`) for extraction, English translation, and the LLM judge.
+- **Drizzle ORM + Neon Postgres**. **Zod** for the shared contract. **Vitest** for the pure-logic core.
 
-## Reference
+## How it works
 
-Project brief and resources: https://github.com/nomos-energy/voice-agent
+```
+Case (open) ──Start──▶ CALLING ──call ends (webhook)──▶ PROCESSING ──brain decides──▶
+   { CALLING again (different desk) | WAITING (reminder) | NEEDS_HUMAN | CLOSED (report) }
+```
+
+- **Two phone numbers:** the Nomos `from` number and one counterparty number that
+  **persona-switches** (DSO / supplier / meter operator) via the ElevenLabs *personalization
+  webhook*, seeded per-call with the case's ground-truth.
+- **The brain** (`lib/core/brain.ts`) maps a finished call's extraction to one **Action** + one
+  state transition. The ordered Action log is the spine of the final report.
+- **Auto-evaluation:** because we own both sides we hold the answer key, so each call is scored
+  objectively (AI disclosed first? right diagnosis + next step? MaLo read back correctly?) plus
+  an LLM "Helga score" for warmth — all surfaced in English on the Call Review screen.
+
+## Project layout
+
+```
+app/(app)/cases        Case board + detail + action timeline   (UI)
+app/(app)/calls/[id]   Call Review: DE↔EN transcript + scorecard (UI)
+app/(app)/admin        Entity admin + demo controls             (UI)
+app/api/cases          List / get / start a case
+app/api/admin/entities World entities
+app/api/elevenlabs/personalization   Clerk persona switch (inbound webhook)
+app/api/elevenlabs/webhook           Call-end: extract→score→decide→act
+app/api/calls/[id]     One call (transcript, scorecard)
+app/api/cron/reminders Vercel Cron sweep + "fire now"
+lib/core               State machine + brain + report (pure, unit-tested)
+lib/voice              ElevenLabs client + German prompts + clerk persona
+lib/eval               Extraction, translation, scorecard, judge
+lib/db                 Drizzle schema + client + repository (lib/db/cases.ts)
+lib/reminders.ts       Reminder create / due / fire
+data/                  Seed: 5 fixture cases with ground-truth
+lib/types.ts           The shared cross-module contract
+```
 
 ## Getting started
 
 ```bash
-python3 -m pip install -r requirements.txt
-cp .env.example .env
-python3 app.py
+npm install
+cp .env.example .env        # then fill in the values below
+npm run db:push             # create tables in your Neon database
+npm run seed                # load the 5 fixture cases
+npm run dev                 # http://localhost:3000  → redirects to /cases
 ```
 
-Open http://127.0.0.1:5000.
+### Required environment
 
-The app runs in dry-run mode by default. It will prepare and log the ElevenLabs outbound-call request
-without dialing anyone.
+| Var | Purpose |
+|---|---|
+| `DATABASE_URL` | Neon serverless Postgres connection string |
+| `OPENAI_API_KEY` | extraction / translation / judge (and the ElevenLabs agent's custom LLM) |
+| `ELEVENLABS_API_KEY` | ElevenLabs Conversational AI |
+| `ELEVENLABS_NOMOS_AGENT_ID` | the Nomos caller agent |
+| `ELEVENLABS_CLERK_AGENT_ID` | the counterparty clerk agent |
+| `ELEVENLABS_PHONE_NUMBER_ID` | the outbound number id in ElevenLabs |
+| `ELEVENLABS_CALLS_ENABLED` | `false` = dry-run (no real calls); `true` = place calls |
+| `TWILIO_*` | account + the two numbers (managed via ElevenLabs) |
+| `CRON_SECRET` | auth for the reminder cron route |
+| `PUBLIC_URL` | base URL used to build webhook/relay URLs |
 
-To place real calls, fill these values in `.env` and explicitly enable calls:
+### ElevenLabs setup (the two agents)
+
+1. **Nomos caller agent** — set its LLM to your **OpenAI key** (so reasoning bills to OpenAI,
+   not your voice units). Its system prompt is sent per-call as an override from
+   `lib/voice/prompts.ts`.
+2. **Counterparty clerk agent** — point its **personalization webhook** at
+   `${PUBLIC_URL}/api/elevenlabs/personalization`. On each inbound call it returns the right
+   persona (DSO / supplier / meter operator) seeded with the case's ground-truth.
+3. Point the agent's **post-call webhook** at `${PUBLIC_URL}/api/elevenlabs/webhook`.
+
+## Demoing a case
+
+1. Open `/cases`, pick a stuck case, click **Start case** → status goes to `CALLING`.
+2. The Nomos agent calls the counterparty number; the clerk persona answers with the seeded
+   truth; the agent reads the MaLo back digit-by-digit and gets the diagnosis + next step.
+3. On hang-up the call-end webhook auto-runs extraction → scorecard → judge → the brain's
+   decision → the action, moving the case to its next state.
+4. Open the call from the case detail to see the **Call Review** (DE↔EN transcript + scorecard).
+5. For the "call back in 7 days" branch, use **Fire due reminders now** in the admin DemoBar.
+
+## Cost notes
+
+Two independent buckets: **voice → ElevenLabs units** (~1k/min), **LLM → OpenAI**. AI-vs-AI
+burns ~2× voice units (both legs), so use the AI clerk to build/demo the loop and a human clerk
+for prosody tuning and the real "Helga test."
+
+## Tests & build
 
 ```bash
-ELEVENLABS_API_KEY=...
-ELEVENLABS_AGENT_ID=...
-ELEVENLABS_AGENT_PHONE_NUMBER_ID=...
-ELEVENLABS_CALLS_ENABLED=true
+npm test          # 57 pure-logic tests (state machine, brain, report, prompts, persona, scorecard)
+npm run typecheck # tsc --noEmit
+npm run build     # production build (all routes compile DB-free)
 ```
-
-The ElevenLabs agent should allow the relevant client overrides if you want the app to pass a
-case-specific first message and system prompt. Keep the agent's first sentence disclosure intact:
-it must say it is an AI assistant calling for Nomos.
-
-## Agent library
-
-Agent profiles are saved in `data/agents.json`.
-
-Employees can create agents from the right-side **Agents** panel in the app. The builder is no-code:
-
-1. Click `+` in **Agents**.
-2. Choose task type, language, tone, and voice style.
-3. Write the first message, goal, guardrails, escalation policy, and success criteria.
-4. Click **Save draft**.
-5. Click **Test** to generate a safe mock conversation against the selected case.
-6. Click **Deploy** to create a hosted ElevenLabs agent when credentials are configured.
-7. Select the agent in the case workbench and click **Start call**.
-
-Each agent stores:
-
-- name and role
-- voice/personality style
-- optional ElevenLabs agent id
-- first message template
-- goal
-- guardrails
-- escalation policy
-- success criteria
-- draft/test/deploy status
-
-Supported template variables in the first message are:
-
-- `{case_id}`
-- `{customer_name}`
-- `{market_location_id}`
-- `{meter_number}`
-- `{dso_name}`
-- `{case_status}`
-- `{nomos_next_step}`
-- `{operator_name}`
-
-The backend code that turns a saved agent into an ElevenLabs call payload lives in `app.py`,
-specifically `build_elevenlabs_payload()` and `agent_prompt()`.
-
-## App routes
-
-- `GET /` — workbench UI
-- `GET /api/cases` — demo stuck cases
-- `GET /api/agents` — saved agent library
-- `POST /api/agents` — create a new saved agent
-- `PATCH /api/agents/<id>` — update a saved agent
-- `DELETE /api/agents/<id>` — delete a saved agent
-- `POST /api/agents/<id>/test` — generate a safe mock test conversation
-- `POST /api/agents/<id>/deploy` — deploy a saved agent to ElevenLabs or return a dry-run deployment preview
-- `POST /api/calls` — create an ElevenLabs outbound call or dry-run payload
-- `GET /api/calls` — local call activity
-- `GET /api/calls/<id>` — poll an ElevenLabs conversation when a conversation id exists
-- `POST /api/webhooks/elevenlabs` — lightweight webhook receiver for post-call updates
