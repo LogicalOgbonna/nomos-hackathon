@@ -55,13 +55,13 @@ export default async function CaseDetailPage({
 
   if (!data) {
     return (
-      <div>
-        <Link href="/cases" className="text-xs text-neutral-500 hover:underline">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+        <Link href="/cases" className="text-xs text-ink-faint hover:text-ink-dim">
           ← Back to board
         </Link>
-        <div className="mt-6 border border-dashed border-neutral-300 p-10 text-center">
+        <div className="mt-6 border border-dashed border-line2 p-10 text-center">
           <p className="text-sm font-medium">Case not found.</p>
-          <p className="mt-1 text-xs text-neutral-500">
+          <p className="mt-1 text-xs text-ink-faint">
             It may not exist yet, or the API is unavailable.
           </p>
         </div>
@@ -74,21 +74,22 @@ export default async function CaseDetailPage({
     : "—";
 
   return (
-    <div className="max-w-3xl pt-6">
-      <Link href="/cases" className="text-xs text-neutral-500 hover:underline">
+    <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+      <div className="max-w-3xl">
+      <Link href="/cases" className="text-xs text-ink-faint hover:text-ink-dim">
         ← Back to board
       </Link>
 
-      <header className="mt-3 border-b border-neutral-300 pb-4">
+      <header className="mt-3 border-b border-hairline pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="font-mono text-xs text-neutral-500">{data.id}</div>
+            <div className="font-mono text-xs text-ink-faint">{data.id}</div>
             <h1 className="mt-1 text-lg font-semibold">
               {data.title || (
                 <span className="capitalize">{String(data.intent).replace(/_/g, " ")}</span>
               )}
             </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-neutral-600">
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-dim">
               <span className="capitalize">
                 Intent: {String(data.intent).replace(/_/g, " ")}
               </span>
@@ -101,39 +102,39 @@ export default async function CaseDetailPage({
       </header>
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
           Action timeline
         </h2>
         <ActionTimeline actions={data.actions ?? []} />
       </section>
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
           Calls
         </h2>
         {!data.calls || data.calls.length === 0 ? (
-          <p className="text-sm text-neutral-500">No calls yet.</p>
+          <p className="text-sm text-ink-faint">No calls yet.</p>
         ) : (
-          <ul className="border border-neutral-300">
+          <ul className="border border-hairline">
             {data.calls.map((call) => (
               <li
                 key={call.id}
-                className="border-b border-neutral-200 last:border-b-0"
+                className="border-b border-hairline last:border-b-0"
               >
                 <Link
                   href={`/calls/${call.id}`}
-                  className="flex items-center justify-between gap-3 p-3 hover:bg-neutral-100"
+                  className="flex items-center justify-between gap-3 p-3 hover:bg-raised"
                 >
-                  <span className="font-mono text-xs text-neutral-500">{call.id}</span>
+                  <span className="font-mono text-xs text-ink-faint">{call.id}</span>
                   <span className="flex items-center gap-3 text-xs">
-                    <span className="capitalize text-neutral-600">{call.status}</span>
+                    <span className="capitalize text-ink-dim">{call.status}</span>
                     {call.scorecard?.winCondition !== undefined &&
                       call.scorecard?.winCondition !== null && (
                         <span
                           className={
                             call.scorecard.winCondition
-                              ? "font-bold text-emerald-600"
-                              : "font-bold text-red-600"
+                              ? "font-bold text-voltage"
+                              : "font-bold text-escalate"
                           }
                         >
                           {call.scorecard.winCondition ? "✓" : "✗"}
@@ -148,20 +149,20 @@ export default async function CaseDetailPage({
       </section>
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
           Reminders
         </h2>
         {!data.reminders || data.reminders.length === 0 ? (
-          <p className="text-sm text-neutral-500">No reminders.</p>
+          <p className="text-sm text-ink-faint">No reminders.</p>
         ) : (
-          <ul className="border border-neutral-300">
+          <ul className="border border-hairline">
             {data.reminders.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center justify-between gap-3 border-b border-neutral-200 p-3 text-sm last:border-b-0"
+                className="flex items-center justify-between gap-3 border-b border-hairline p-3 text-sm last:border-b-0"
               >
                 <span>{r.reason}</span>
-                <span className="flex items-center gap-3 text-xs text-neutral-500">
+                <span className="flex items-center gap-3 text-xs text-ink-faint">
                   <span>{new Date(r.dueAt).toLocaleString()}</span>
                   <span className="capitalize">{r.status}</span>
                 </span>
@@ -172,17 +173,18 @@ export default async function CaseDetailPage({
       </section>
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
           Final report
         </h2>
         {data.finalReport ? (
-          <p className="whitespace-pre-wrap border border-neutral-300 p-3 text-sm leading-relaxed">
+          <p className="whitespace-pre-wrap border border-hairline p-3 text-sm leading-relaxed">
             {data.finalReport}
           </p>
         ) : (
-          <p className="text-sm text-neutral-500">Not written yet.</p>
+          <p className="text-sm text-ink-faint">Not written yet.</p>
         )}
       </section>
+      </div>
     </div>
   );
 }

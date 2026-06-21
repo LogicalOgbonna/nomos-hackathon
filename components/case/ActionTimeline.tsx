@@ -11,32 +11,32 @@ export interface ActionItem {
 function resultStyle(result: string): string {
   switch (result) {
     case "success":
-      return "text-emerald-600";
+      return "text-green";
     case "failed":
-      return "text-red-600";
+      return "text-escalate";
     case "pending":
-      return "text-amber-600";
+      return "text-amber";
     default:
-      return "text-neutral-600";
+      return "text-ink-dim";
   }
 }
 
 export function ActionTimeline({ actions }: { actions: ActionItem[] }) {
   if (!actions || actions.length === 0) {
-    return <p className="text-sm text-neutral-500">No actions yet.</p>;
+    return <p className="text-sm text-ink-faint">No actions yet.</p>;
   }
   const ordered = [...actions].sort((a, b) => a.seq - b.seq);
   return (
-    <ol className="space-y-0 border border-neutral-300">
+    <ol className="space-y-0 border border-hairline">
       {ordered.map((action) => (
         <li
           key={action.seq}
-          className="flex gap-3 border-b border-neutral-200 p-3 last:border-b-0"
+          className="flex gap-3 border-b border-hairline p-3 last:border-b-0"
         >
-          <span className="font-mono text-xs text-neutral-400">{action.seq}</span>
+          <span className="font-mono text-xs text-ink-faint">{action.seq}</span>
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs uppercase tracking-wide text-neutral-500">
+              <span className="font-mono text-xs uppercase tracking-wide text-ink-faint">
                 {String(action.type).replace(/_/g, " ")}
               </span>
               <span className={`text-xs font-medium ${resultStyle(action.result)}`}>

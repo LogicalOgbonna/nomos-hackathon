@@ -13,13 +13,13 @@ const CHECK_ROWS: { key: keyof ScorecardType; label: string }[] = [
 
 function CheckRow({ label, pass }: { label: string; pass: boolean }) {
   return (
-    <div className="flex items-center justify-between border-b border-neutral-200 py-2 last:border-b-0">
+    <div className="flex items-center justify-between border-b border-hairline py-2 last:border-b-0">
       <span className="text-sm text-ink">{label}</span>
       <span
         className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold ${
           pass
-            ? "bg-emerald-600 text-white"
-            : "bg-red-600 text-white"
+            ? "bg-green text-black"
+            : "bg-escalate text-black"
         }`}
         aria-label={pass ? "pass" : "fail"}
       >
@@ -32,15 +32,15 @@ function CheckRow({ label, pass }: { label: string; pass: boolean }) {
 export function Scorecard({ scorecard }: { scorecard: ScorecardType | null }) {
   if (!scorecard) {
     return (
-      <div className="border border-dashed border-neutral-300 bg-paper p-4 text-sm text-neutral-500">
+      <div className="border border-dashed border-line2 bg-panel p-4 text-sm text-ink-faint">
         Not scored yet — the call hasn’t completed (no transcript ingested).
       </div>
     );
   }
   return (
     <div className="space-y-4">
-      <div className="border border-ink bg-paper p-4">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-neutral-600">
+      <div className="border border-hairline bg-panel p-4">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink-faint">
           Objective scorecard
         </h3>
         <div>
@@ -54,17 +54,17 @@ export function Scorecard({ scorecard }: { scorecard: ScorecardType | null }) {
         </div>
       </div>
 
-      <div className="border border-ink bg-paper p-4">
-        <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-neutral-600">
+      <div className="border border-hairline bg-panel p-4">
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-faint">
           LLM judge
         </h3>
         <div className="flex items-baseline gap-2">
           <span className="text-5xl font-bold leading-none text-ink">
             {scorecard.helgaScore ?? "—"}
           </span>
-          <span className="text-sm text-neutral-500">/ 10 Helga score</span>
+          <span className="text-sm text-ink-faint">/ 10 Helga score</span>
         </div>
-        <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-neutral-700">
+        <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-dim">
           {scorecard.judgeNotes ?? "No judge notes yet."}
         </p>
       </div>
