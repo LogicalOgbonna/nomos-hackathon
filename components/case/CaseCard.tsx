@@ -34,8 +34,8 @@ function scorecardGlyph(calls?: CardCall[]): { glyph: string; className: string 
   const win = latest?.scorecard?.winCondition;
   if (win === undefined || win === null) return null;
   return win
-    ? { glyph: "✓", className: "text-emerald-600" }
-    : { glyph: "✗", className: "text-red-600" };
+    ? { glyph: "✓", className: "text-voltage" }
+    : { glyph: "✗", className: "text-escalate" };
 }
 
 export function CaseCard({ data }: { data: CaseCardData }) {
