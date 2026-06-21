@@ -8,14 +8,14 @@ const NAV = [
 
 export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      <header className="border-b border-hairline">
+    <div className="flex h-screen flex-col overflow-hidden bg-paper text-ink">
+      <header className="shrink-0 border-b border-hairline">
         <div className="flex items-center px-5 py-3">
           <span className="font-display text-sm font-semibold tracking-tight">Nomos — Case Clearing</span>
         </div>
       </header>
-      <div className="flex">
-        <nav className="w-48 shrink-0 border-r border-hairline p-4">
+      <div className="flex min-h-0 flex-1">
+        <nav className="w-48 shrink-0 overflow-y-auto border-r border-hairline p-4">
           <ul className="space-y-1">
             {NAV.map((item) => (
               <li key={item.href}>
@@ -24,7 +24,7 @@ export default function AppLayout({ children }: Readonly<{ children: React.React
             ))}
           </ul>
         </nav>
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto px-6 pb-6">{children}</main>
       </div>
     </div>
   );

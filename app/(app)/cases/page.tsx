@@ -32,7 +32,7 @@ export default async function CasesBoardPage() {
   }
 
   return (
-    <div>
+    <div className="pt-6">
       <h1 className="mb-1 font-display text-2xl font-semibold tracking-tight">Case board</h1>
       <p className="mb-5 text-sm text-ink/50">
         Cases grouped by state. {cases.length} total.

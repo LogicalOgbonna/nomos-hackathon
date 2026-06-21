@@ -17,7 +17,7 @@ export default async function DashboardPage() {
   const initial = await fetchInitial();
   return (
     <div>
-      <header className="sticky top-0 z-30 -mx-6 -mt-6 mb-6 border-b border-hairline bg-paper/80 px-6 py-4 backdrop-blur-md supports-[backdrop-filter]:bg-paper/70">
+      <header className="sticky top-0 z-30 -mx-6 mb-6 border-b border-hairline bg-paper/80 px-6 py-4 backdrop-blur-md supports-[backdrop-filter]:bg-paper/70">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">

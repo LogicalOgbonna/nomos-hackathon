@@ -74,7 +74,7 @@ export default async function CaseDetailPage({
     : "—";
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl pt-6">
       <Link href="/cases" className="text-xs text-neutral-500 hover:underline">
         ← Back to board
       </Link>
